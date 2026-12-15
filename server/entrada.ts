@@ -142,8 +142,11 @@ export function rotasEntrada(app: Hono<Vars>, db: Banco, o: OpcoesEntrada): Ferr
   })
 
   app.get('/api/arquivos/:id', async (c) => {
-    exigir(c.get('u'), 'rt', 'gestor', 'admin')
-    const a = await arquivo(c.req.param('id'))
+    const id = c.req.param('id')
+    // A foto do prato no cardápio é pública; quem imprime etiquetas também a vê. O resto fica com RT, gestor e admin.
+    const foto = await db.um<{ prato_id: string }>('SELECT prato_id FROM vitrine WHERE imagem_id = ?', id)
+    if (!foto) exigir(c.get('u'), 'rt', 'gestor', 'admin')
+    const a = await arquivo(id)
     return c.body(a.bytes as Uint8Array<ArrayBuffer>, 200, cabecalhosArquivo(a))
   })
 

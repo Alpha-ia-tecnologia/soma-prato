@@ -862,3 +862,34 @@ button.link { white-space: normal; overflow-wrap: anywhere; height: auto; backgr
 /* No celular, a prévia só aparece quando já há uma tabela para mostrar. */
 @media (max-width: 1100px) { .ficha > .lateral.vazia { display: none; } }
 .guia-conta.ok { color: var(--ok); background: var(--ok-fundo); }
+
+/* ---------- Listas de fichas e de etiquetas ---------- */
+.abas-tipo { margin-bottom: 1rem; }
+.busca-larga { display: block; width: 100%; min-height: 2.9rem; font-size: 1rem; margin-bottom: 0.75rem; }
+.filtros { display: flex; gap: 0.4rem; overflow-x: auto; margin: 0 0 1.25rem; padding-bottom: 0.15rem; scrollbar-width: none; }
+.filtros button { min-height: 2.4rem; padding: 0.3rem 0.85rem; font-size: 0.9rem; border-color: var(--borda); color: var(--tinta); flex: none; }
+.filtros button .conta { background: var(--menta-suave); }
+.filtros button[aria-pressed='true'] { background: var(--verde); border-color: var(--verde); color: var(--branco); }
+.filtros button[aria-pressed='true'] .conta { background: rgb(255 255 255 / 0.2); color: var(--branco); }
+.lista-etiquetas { background: var(--branco); border: 1px solid var(--borda); border-radius: var(--raio-grande); padding: 0 1rem; }
+.lista-etiquetas + .legenda { margin-top: 0.75rem; }
+@media (max-width: 760px) {
+  .etiqueta-controles > .primario.grande { width: 100%; }
+}
+.lista-etiquetas .atalho-prato { grid-template-columns: auto minmax(0, 1fr) auto; }
+/* Colunas iguais em todas as linhas, para a lista ler como tabela. */
+.linha-prato { grid-template-columns: 3.75rem minmax(0, 1.1fr) minmax(0, 1.3fr) 15rem 7rem; }
+.linha-prato .numeros { justify-content: flex-end; }
+.linha-prato > .botao { width: 100%; }
+@media (max-width: 1100px) {
+  .linha-prato { grid-template-columns: 3.75rem minmax(0, 1fr) minmax(0, 1fr) 7rem; }
+  .linha-prato .numeros { grid-column: 2 / 4; justify-content: flex-start; }
+  .linha-prato .foto { grid-row: 1 / span 2; }
+  .linha-prato > .botao { grid-column: 4; grid-row: 1 / span 2; }
+}
+@media (max-width: 760px) {
+  .linha-prato { grid-template-columns: auto 1fr auto; }
+  .linha-prato .foto { grid-row: 1 / span 3; }
+  .linha-prato .numeros { grid-column: 2; }
+  .linha-prato > .botao { grid-column: 3; grid-row: 1 / span 3; width: auto; }
+}

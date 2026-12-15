@@ -3,6 +3,7 @@ import { numero } from '../../shared/arredondar.ts'
 import { PRATO_PRONTO } from '../../shared/norma.ts'
 import { novoPrato, type Prato } from '../../shared/tipos.ts'
 import { ir } from '../App.tsx'
+import type { Situacao } from '../../shared/analise.ts'
 import { useApp, type InfoPrato } from '../estado.tsx'
 import { brl, data } from '../ui.tsx'
 import { Icone } from '../icones.tsx'
@@ -22,25 +23,36 @@ export function frase(i: InfoPrato): string {
     return n ? `${n} ${n === 1 ? 'pergunta' : 'perguntas'} para fechar a tabela` : 'Coloque os ingredientes'
   }
   if (i.situacao === 'aprovar') return i.mudouDesdeAprovacao ? `Mudou depois da versão ${i.aprovacao!.numero}. Precisa de nova aprovação` : 'Tabela pronta. Falta a aprovação do RT'
-  return `Versão ${i.aprovacao!.numero}, aprovada por ${i.aprovacao!.aprovadoPor} em ${data(i.aprovacao!.aprovadoEm)}`
+  return `Versão ${i.aprovacao!.numero} aprovada em ${data(i.aprovacao!.aprovadoEm)}`
 }
 
-const GRUPOS = [
-  { id: 'imprimir', titulo: 'Prontos para imprimir', botao: 'Imprimir', passo: 'etiqueta' },
-  { id: 'aprovar', titulo: 'Esperando aprovação', botao: 'Revisar e aprovar', passo: 'tabela' },
-  { id: 'completar', titulo: 'Para completar', botao: 'Completar', passo: '' },
-] as const
+type Filtro = 'todas' | Situacao
+const GRUPOS: { id: Situacao; titulo: string; filtro: string }[] = [
+  { id: 'imprimir', titulo: 'Prontas para imprimir', filtro: 'Prontas' },
+  { id: 'aprovar', titulo: 'Esperando aprovação', filtro: 'Esperando aprovação' },
+  { id: 'completar', titulo: 'Para completar', filtro: 'Para completar' },
+]
+
+/** O que a pessoa faz em seguida nesta ficha, pelo perfil dela. */
+function proximaAcao(i: InfoPrato, rt: boolean): { nome: string; passo: string } {
+  if (i.situacao === 'imprimir') return { nome: 'Imprimir', passo: 'etiqueta' }
+  if (!rt) return { nome: 'Abrir', passo: '' }
+  return i.situacao === 'aprovar' ? { nome: 'Revisar', passo: 'tabela' } : { nome: 'Responder', passo: '' }
+}
 
 export function TelaPratos({ aba }: { aba?: string }) {
   const { e, info, pode, salvarPrato } = useApp()
   const [busca, setBusca] = useState('')
+  const [filtro, setFiltro] = useState<Filtro>('todas')
   const preparos = aba === 'preparos'
   const operador = !pode('rt', 'gestor', 'admin')
-  const lista = e.pratos.map((d) => d.dados).filter((p) => !p.arquivado && (p.tipo === 'preparo') === preparos && semAcento(p.nome).includes(semAcento(busca)))
+  const doTipo = e.pratos.map((d) => d.dados).filter((p) => !p.arquivado && (p.tipo === 'preparo') === preparos)
+  const lista = doTipo.filter((p) => semAcento(p.nome).includes(semAcento(busca))).sort((x, y) => x.nome.localeCompare(y.nome, 'pt-BR'))
+  const conta = (s: Situacao): number => lista.filter((p) => info(p.id)?.situacao === s).length
 
   const criar = (): void => {
     if (!preparos) return ir('nova')
-    const p = novoPrato(crypto.randomUUID(), preparos ? 'Nova preparação' : 'Novo prato', PRATO_PRONTO, preparos ? 'preparo' : 'prato')
+    const p = novoPrato(crypto.randomUUID(), 'Nova preparação', PRATO_PRONTO, 'preparo')
     salvarPrato(p)
     ir('prato', p.id)
   }
@@ -51,38 +63,42 @@ export function TelaPratos({ aba }: { aba?: string }) {
         <h1>{preparos ? 'Preparações próprias' : 'Fichas técnicas'}</h1>
         {pode('rt') && <button className="primario" onClick={criar}><Icone nome="mais_sinal" /> {preparos ? 'Nova preparação' : 'Nova ficha'}</button>}
       </div>
-      <div className="barra">
-        {!operador && (
-          <nav className="abas" aria-label="Tipo">
-            <a href="#/pratos" aria-current={!preparos ? 'page' : undefined}>Pratos</a>
-            <a href="#/pratos/preparos" aria-current={preparos ? 'page' : undefined}>Preparações próprias</a>
-          </nav>
-        )}
-        <input className="busca" type="search" placeholder="Buscar pelo nome" value={busca} onChange={(ev) => setBusca(ev.target.value)} aria-label="Buscar pelo nome" />
-      </div>
+      {!operador && (
+        <nav className="abas abas-tipo" aria-label="Tipo de ficha">
+          <a href="#/pratos" aria-current={!preparos ? 'page' : undefined}>Pratos</a>
+          <a href="#/pratos/preparos" aria-current={preparos ? 'page' : undefined}>Preparações</a>
+        </nav>
+      )}
       {preparos && <p className="explica">Receitas da casa usadas como ingrediente de outros pratos, como uma maionese artesanal. A composição, o custo e os alergênicos vêm dos ingredientes delas.</p>}
-
-      {!preparos && !operador && <AlertasPreco />}
+      {doTipo.length > 0 && (
+        <input className="busca busca-larga" type="search" placeholder={preparos ? 'Buscar preparação' : 'Buscar ficha pelo nome'} value={busca} onChange={(ev) => setBusca(ev.target.value)} aria-label="Buscar pelo nome" />
+      )}
+      {!preparos && doTipo.length > 0 && (
+        <div className="filtros" role="group" aria-label="Mostrar">
+          <button aria-pressed={filtro === 'todas'} onClick={() => setFiltro('todas')}>Todas <span className="conta">{lista.length}</span></button>
+          {GRUPOS.map((g) => (
+            <button key={g.id} aria-pressed={filtro === g.id} onClick={() => setFiltro(g.id)}>{g.filtro} <span className="conta">{conta(g.id)}</span></button>
+          ))}
+        </div>
+      )}
 
       {!lista.length && (
         <div className="vazio">
-          <p>{busca ? 'Nada com esse nome.' : preparos ? 'Nenhuma preparação ainda.' : 'Nenhum prato ainda.'}</p>
-          {pode('rt') && !busca && <button className="primario" onClick={criar}>{preparos ? 'Cadastrar a primeira preparação' : 'Cadastrar o primeiro prato'}</button>}
+          <p>{busca ? `Nada com "${busca}".` : preparos ? 'Nenhuma preparação ainda.' : 'Nenhuma ficha ainda.'}</p>
+          {pode('rt') && !busca && <button className="primario" onClick={criar}>{preparos ? 'Cadastrar a primeira preparação' : 'Criar a primeira ficha'}</button>}
         </div>
       )}
 
       {preparos ? (
-        <ul className="lista-pratos">{lista.map((p) => <LinhaPrato key={p.id} p={p} acao="Abrir" passo="" />)}</ul>
+        lista.length > 0 && <ul className="lista-pratos">{lista.map((p) => <LinhaPrato key={p.id} p={p} />)}</ul>
       ) : (
-        GRUPOS.map((g) => {
+        GRUPOS.filter((g) => filtro === 'todas' || filtro === g.id).map((g) => {
           const ps = lista.filter((p) => info(p.id)?.situacao === g.id)
-          if (!ps.length) return null
+          if (!ps.length) return filtro === g.id && lista.length ? <p key={g.id} className="vazio-curto">Nenhuma ficha {g.titulo.toLowerCase()}{busca ? ` com "${busca}"` : ''}.</p> : null
           return (
             <section key={g.id} className={`grupo grupo-${g.id}`}>
               <h2>{g.titulo} <span className="conta">{ps.length}</span></h2>
-              <ul className="lista-pratos">
-                {ps.map((p) => <LinhaPrato key={p.id} p={p} acao={operador && g.id !== 'imprimir' ? 'Ver' : g.botao} passo={operador && g.id !== 'imprimir' ? 'tabela' : g.passo} />)}
-              </ul>
+              <ul className="lista-pratos">{ps.map((p) => <LinhaPrato key={p.id} p={p} />)}</ul>
             </section>
           )
         })
@@ -91,43 +107,26 @@ export function TelaPratos({ aba }: { aba?: string }) {
   )
 }
 
-/** Os custos mudam sozinhos quando um preço de compra muda; aqui aparece o que passou da meta (RF-46). */
-export function AlertasPreco() {
-  const { e, info } = useApp()
-  const pratos = e.pratos.map((d) => d.dados).filter((p) => !p.arquivado && p.tipo === 'prato')
-  const acima = pratos.filter((p) => info(p.id)?.analise.custo.acimaDaMeta)
-  const mudou = pratos.filter((p) => {
-    const v = e.validacoes[p.id]
-    const c = info(p.id)?.analise.custo
-    const venda = c ? (c.praticado ?? c.sugerido) : null
-    return v && venda !== null && Math.abs(v.preco - venda) > 0.004
-  })
-  if (!acima.length && !mudou.length) return null
-  const nomes = (ps: Prato[]): string => (ps.length > 3 ? `${ps.slice(0, 3).map((p) => p.nome).join(', ')} e mais ${ps.length - 3}` : ps.map((p) => p.nome).join(', '))
-  return (
-    <div className="faixa-alerta" role="status">
-      {acima.length > 0 && <p>{acima.length === 1 ? '1 prato está' : `${acima.length} pratos estão`} com CMV acima da meta: {nomes(acima)}. <a href="#/relatorios/cmv">Ver relatório de CMV</a></p>}
-      {mudou.length > 0 && <p>{mudou.length === 1 ? '1 prato mudou' : `${mudou.length} pratos mudaram`} de preço depois da validação: {nomes(mudou)}. Os cardápios seguem com o preço validado até o gestor validar de novo.</p>}
-    </div>
-  )
-}
-
-function LinhaPrato({ p, acao, passo }: { p: Prato; acao: string; passo: string }) {
+function LinhaPrato({ p }: { p: Prato }) {
   const { info, pode } = useApp()
   const i = info(p.id)!
   const energia = i.analise.tabela?.linhas[0]
   const preco = i.analise.custo.praticado ?? i.analise.custo.sugerido
+  const preparo = p.tipo === 'preparo'
+  const n = contarPerguntas(i)
+  const acao = preparo ? { nome: pode('rt') && n ? 'Responder' : 'Abrir', passo: '' } : proximaAcao(i, pode('rt'))
+  const texto = preparo ? (n ? `${n} ${n === 1 ? 'pergunta' : 'perguntas'} para fechar` : i.analise.receita.pesoFinal ? `Rende ${numero(i.analise.receita.pesoFinal)} ${p.estado === 'liquido' ? 'ml' : 'g'}` : 'Coloque os ingredientes') : frase(i)
   return (
-    <li className={`linha-prato ${i.situacao}`}>
+    <li className={`linha-prato ${preparo && !n ? 'imprimir' : i.situacao}`}>
       <FotoPrato pratoId={p.id} />
       <a href={`#/prato/${p.id}`} className="nome">{p.nome}</a>
-      <span className="situacao">{frase(i)}</span>
+      <span className="situacao">{texto}</span>
       <span className="numeros">
-        {energia && <span>{numero(energia.porPorcao)} kcal por {numero(i.analise.porcao!.qtd)} {i.analise.unidade}</span>}
-        {i.analise.lupas.length > 0 && <span className="selo-lupa">Lupa</span>}
-        {pode('rt', 'gestor', 'admin') && preco !== null && <span className="preco-chip">{brl(preco)}</span>}
+        {energia && !preparo && <span>{numero(energia.porPorcao)} kcal por {numero(i.analise.porcao!.qtd)} {i.analise.unidade}</span>}
+        {i.analise.lupas.length > 0 && !preparo && <span className="selo-lupa">Lupa</span>}
+        {pode('rt', 'gestor', 'admin') && !preparo && preco !== null && <span className="preco-chip">{brl(preco)}</span>}
       </span>
-      <a className={i.situacao === 'imprimir' ? 'botao primario' : 'botao'} href={`#/prato/${p.id}${passo ? `/${passo}` : ''}`}>{acao}</a>
+      <a className="botao" href={`#/prato/${p.id}${acao.passo ? `/${acao.passo}` : ''}`} aria-label={`${acao.nome}: ${p.nome}`}>{acao.nome}</a>
     </li>
   )
 }

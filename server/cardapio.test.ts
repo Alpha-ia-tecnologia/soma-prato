@@ -109,6 +109,12 @@ test('cardápio: só pratos aprovados e com preço validado, sem alegações, pu
   assert.equal(v2.dados.imagemIa, false, 'foto real não é ilustração, diga o navegador o que disser')
   await chamar('PUT', `/api/vitrine/${s.id}`, { descricao: 'Salmão assado com arroz branco e legumes.', descricaoIa: true, imagemId: ilus.dados.arquivo.id }, adm)
 
+  // Quem só imprime vê a foto do prato, mas não os outros arquivos.
+  await chamar('PUT', '/api/usuarios/beto', { nome: 'Beto', login: 'beto', senha: 'segredo1', perfis: ['operador'], unidades: [], ativo: true }, adm)
+  const beto = (await chamar('POST', '/api/entrar', { login: 'beto', senha: 'segredo1' })).cookie
+  assert.equal((await chamar('GET', `/api/arquivos/${ilus.dados.arquivo.id}`, undefined, beto)).status, 200)
+  assert.equal((await chamar('GET', `/api/arquivos/${foto.id}`, undefined, beto)).status, 403)
+
   // Cardápio com o salmão e o cochão: o cochão fica pendente.
   const cardapio: Cardapio = {
     id: 'c1', nome: 'Fit', tipo: 'fit', formato: 'instagram', pedido: '', titulo: p.titulo, subtitulo: '', rodape: p.rodape, mostrar: p.mostrar,
