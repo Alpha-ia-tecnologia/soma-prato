@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Hono } from 'hono'
 import { z } from 'zod'
@@ -65,6 +65,8 @@ export function rotasEntrada(app: Hono<Vars>, db: Banco, o: OpcoesEntrada): Ferr
   const arquivo = async (id: string): Promise<Arquivo & { bytes: Uint8Array }> => {
     const r = await db.um<Arquivo>('SELECT id, nome, tipo, tamanho FROM arquivos WHERE id = ?', id)
     if (!r) throw new Erro(404, 'Arquivo não encontrado.')
+    // Registrado no banco, mas sem o arquivo no disco: a pasta de arquivos foi apagada (volume não persistente).
+    if (!existsSync(caminho(id))) throw new Erro(404, `O arquivo "${r.nome}" não está mais no servidor. Envie de novo.`)
     return { ...r, bytes: new Uint8Array(readFileSync(caminho(id))) }
   }
   const salvarArquivo = async (usuario: string, nome: string, tipo: string, bytes: Uint8Array): Promise<Arquivo> => {
