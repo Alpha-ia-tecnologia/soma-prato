@@ -1,3 +1,4 @@
+import './compat.ts'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 // A interface: Manrope nos títulos e botões, Inter no texto, nos campos e nas tabelas.

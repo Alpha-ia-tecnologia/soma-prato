@@ -17,6 +17,11 @@ const REDE_LOCAL = /^http:\/\/(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.|localho
 const VERDE = '#073F3A'
 const CREME = '#FAF7EE'
 
+const CAPTURA = `(function(){var m=function(t){try{window.ReactNativeWebView.postMessage(t)}catch(e){}};
+window.addEventListener('error',function(e){m('Erro: '+e.message+(e.filename?' ('+e.filename.split('/').pop()+':'+e.lineno+')':''))});
+window.addEventListener('unhandledrejection',function(e){m('Erro: '+(e.reason&&e.reason.message?e.reason.message:e.reason))});
+})();true;`
+
 const normalizar = (s: string): string => {
   const t = s.trim().replace(/\/+$/, '')
   return /^https?:\/\//i.test(t) ? t : `http://${t}`
@@ -59,16 +64,18 @@ export default function App() {
             }}
           />
         ) : (
-          <Sistema url={servidor!} falhou={(m) => setErro(m)} trocar={() => setEditando(true)} />
+          <Sistema url={servidor!} falhou={(m) => setErro(m)} />
         )}
       </SafeAreaView>
     </SafeAreaProvider>
   )
 }
 
-function Sistema({ url, falhou, trocar }: { url: string; falhou: (m: string) => void; trocar: () => void }) {
+function Sistema({ url, falhou }: { url: string; falhou: (m: string) => void }) {
   const ref = useRef<Controle>(null)
   const voltar = useRef(false)
+  const [aviso, setAviso] = useState<string | null>(null)
+  const [rodada, setRodada] = useState(0)
   useEffect(() => {
     const s = BackHandler.addEventListener('hardwareBackPress', () => {
       if (voltar.current) { ref.current?.goBack(); return true }
@@ -77,9 +84,14 @@ function Sistema({ url, falhou, trocar }: { url: string; falhou: (m: string) => 
     return () => s.remove()
   }, [])
   return (
+    <View style={estilos.tela}>
     <WebView
+      key={rodada}
       ref={ref}
       source={{ uri: url }}
+      // Erros de JavaScript da página aparecem numa faixa, em vez de a tela ficar em branco sem explicação.
+      injectedJavaScriptBeforeContentLoaded={CAPTURA}
+      onMessage={(e: { nativeEvent: { data: string } }) => setAviso(e.nativeEvent.data.slice(0, 400))}
       style={estilos.tela}
       originWhitelist={['*']}
       javaScriptEnabled
@@ -94,8 +106,16 @@ function Sistema({ url, falhou, trocar }: { url: string; falhou: (m: string) => 
       onNavigationStateChange={(n: { canGoBack: boolean }) => { voltar.current = n.canGoBack }}
       onError={(e: Evento) => falhou(`Não consegui abrir ${url}. ${e.nativeEvent.description}`)}
       onHttpError={(e: Evento) => { if (e.nativeEvent.statusCode >= 500) falhou(`O servidor respondeu com erro ${e.nativeEvent.statusCode}.`) }}
-      onRenderProcessGone={() => trocar()}
+      onRenderProcessGone={() => { setAviso('A tela travou (pouca memória?) e foi recarregada.'); setRodada((r) => r + 1) }}
+      onContentProcessDidTerminate={() => { setAviso('A tela travou e foi recarregada.'); setRodada((r) => r + 1) }}
     />
+    {aviso && (
+      <Pressable style={estilos.faixa} onPress={() => setAviso(null)}>
+        <Text style={estilos.faixaTexto}>{aviso}</Text>
+        <Text style={estilos.faixaFechar}>Toque para fechar</Text>
+      </Pressable>
+    )}
+    </View>
   )
 }
 
@@ -125,6 +145,9 @@ function Conectar({ inicial, erro, conectar }: { inicial: string; erro: string |
 
 const estilos = StyleSheet.create({
   tela: { flex: 1, backgroundColor: CREME },
+  faixa: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: '#8A1C1C', padding: 12 },
+  faixaTexto: { color: '#fff', fontSize: 13 },
+  faixaFechar: { color: '#ffd9d9', fontSize: 11, marginTop: 4 },
   centro: { alignItems: 'center', justifyContent: 'center' },
   conectar: { padding: 24, justifyContent: 'center', gap: 16 },
   marca: { fontSize: 32, fontWeight: '800', color: VERDE },
