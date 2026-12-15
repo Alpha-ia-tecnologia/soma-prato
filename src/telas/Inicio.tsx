@@ -152,8 +152,13 @@ export function TelaInicio() {
 
   return (
     <div className="pagina inicio">
-      <h1>Olá, {primeiro}!</h1>
-      <p className="subtitulo">{e.empresa.nome}</p>
+      <div className="inicio-cabeca">
+        <div>
+          <h1>Olá, {primeiro}!</h1>
+          <p className="subtitulo">{e.empresa.nome}</p>
+        </div>
+        {pode('rt') && <button className="primario grande largo" onClick={criar}><Icone nome="mais_sinal" /> Nova ficha</button>}
+      </div>
 
       {loginGuardado && (
         <div className="faixa-alerta" role="status">
@@ -162,25 +167,25 @@ export function TelaInicio() {
         </div>
       )}
 
-      {pode('rt') && <button className="primario grande largo" onClick={criar}><Icone nome="mais_sinal" /> Nova ficha</button>}
+      <div className="inicio-colunas">
+        {!operador && <OQueFalta />}
 
-      {!operador && <OQueFalta />}
-
-      {operador ? (
-        <ProntosParaImprimir />
-      ) : (
-        <section className="secao-inicio">
-          <div className="cabecalho-secao">
-            <h2>Continuar de onde parou</h2>
-            <a href="#/pratos">Ver todas as fichas</a>
-          </div>
-          {recentes.length ? (
-            <ul className="atalhos">{recentes.map((d) => <LinhaAtalho key={d.dados.id} p={d.dados} href={`#/prato/${d.dados.id}`} />)}</ul>
-          ) : (
-            <p className="vazio">Nenhum prato ainda. {pode('rt') ? 'Use Nova ficha para cadastrar o primeiro.' : 'O RT cadastra os pratos.'}</p>
-          )}
-        </section>
-      )}
+        {operador ? (
+          <ProntosParaImprimir />
+        ) : (
+          <section className="secao-inicio">
+            <div className="cabecalho-secao">
+              <h2>Continuar de onde parou</h2>
+              <a href="#/pratos">Ver todas as fichas</a>
+            </div>
+            {recentes.length ? (
+              <ul className="atalhos">{recentes.map((d) => <LinhaAtalho key={d.dados.id} p={d.dados} href={`#/prato/${d.dados.id}`} />)}</ul>
+            ) : (
+              <p className="vazio">Nenhum prato ainda. {pode('rt') ? 'Use Nova ficha para cadastrar o primeiro.' : 'O RT cadastra os pratos.'}</p>
+            )}
+          </section>
+        )}
+      </div>
     </div>
   )
 }

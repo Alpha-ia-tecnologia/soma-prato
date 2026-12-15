@@ -97,8 +97,8 @@ function AppInterno() {
 type Secao = { id: string; nome: string; icone: NomeIcone; href: string }
 
 /**
- * O menu é o mesmo no computador (barra de cima) e no celular (barra de baixo): os destinos principais, na mesma ordem,
- * e Mais com o resto. Cada perfil vê só o que pode usar, sem mudar a ordem.
+ * O menu tem os mesmos destinos, na mesma ordem, em todo lugar. No celular e no tablet: os principais numa barra
+ * e Mais com o resto. No computador: tudo à vista num menu lateral. Cada perfil vê só o que pode usar, sem mudar a ordem.
  */
 export function useSecoes() {
   const { e, pode } = useApp()
@@ -126,6 +126,14 @@ export function useSecoes() {
 /** Qual destino do menu fica marcado em cada tela. */
 const DESTINO: Record<string, string> = { inicio: 'inicio', pratos: 'pratos', prato: 'pratos', nova: 'pratos', cardapios: 'cardapios', etiquetas: 'etiquetas' }
 
+/** No menu lateral todas as seções aparecem, então cada tela marca a sua (a ficha de um ingrediente marca Ingredientes). */
+function destinoLateral(rota: string[]): string {
+  const [secao = 'inicio', sub] = rota
+  if (secao === 'pratos' && sub === 'preparos') return 'preparos'
+  if (secao === 'ingrediente') return 'ingredientes'
+  return DESTINO[secao] ?? secao
+}
+
 export const iniciais = (nome: string): string => {
   const p = nome.trim().split(/\s+/)
   return ((p[0]?.[0] ?? '') + (p.length > 1 ? p[p.length - 1]![0] : '')).toUpperCase()
@@ -134,7 +142,7 @@ export const iniciais = (nome: string): string => {
 function Moldura({ sair }: { sair: () => void }) {
   const { e, aviso, salvando, conta } = useApp()
   const rota = useRota()
-  const { principais } = useSecoes()
+  const { principais, outras } = useSecoes()
   const [secao] = rota
   let tela
   if (secao === 'nova') tela = <TelaAssistente />
@@ -159,8 +167,36 @@ function Moldura({ sair }: { sair: () => void }) {
       <span>{m.nome}</span>
     </a>
   ))
+  const noLateral = destinoLateral(rota)
+  const itemLateral = (m: Secao) => (
+    <li key={m.id}>
+      <a href={m.href} aria-current={noLateral === m.id ? 'page' : undefined}>
+        <Icone nome={m.icone} />
+        <span>{m.nome}</span>
+      </a>
+    </li>
+  )
   return (
     <div className="moldura">
+      <aside className="menu-lateral">
+        <a className="marca" href="#/inicio"><img src="/somaprato.png" alt="SomaPrato" width="640" height="153" /></a>
+        {conta.empresas.length > 1 ? <SeletorRestaurante /> : <span className="empresa-lateral">{e.empresa.nome}</span>}
+        <nav aria-label="Seções">
+          <ul>{principais.map(itemLateral)}</ul>
+          <ul>{outras.filter((m) => m.id !== 'conta').map(itemLateral)}</ul>
+        </nav>
+        <div className="rodape-lateral">
+          <span className={`salvo${salvando ? ' salvando' : ''}`} role="status">{salvando ? 'Salvando…' : 'Tudo salvo'}</span>
+          <a className="quem-lateral" href="#/conta" aria-current={noLateral === 'conta' ? 'page' : undefined}>
+            <span className="avatar">{iniciais(e.usuario.nome)}</span>
+            <span className="quem-texto">
+              <span className="quem-nome">{e.usuario.nome}</span>
+              <span className="quem-detalhe">Minha conta</span>
+            </span>
+          </a>
+          <button className="discreto sair-lateral" onClick={sair}><Icone nome="sair" /> Sair</button>
+        </div>
+      </aside>
       <header className="topo">
         <a className="marca" href="#/inicio">
           <img src="/somaprato.png" alt="SomaPrato" width="640" height="153" />

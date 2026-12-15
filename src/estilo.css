@@ -26,6 +26,8 @@
   --erro-fundo: #fce8e6;
   --liner: var(--creme);
   --raio: 12px;
+  /* Altura da barra de cima: o que gruda na rolagem fica logo abaixo dela. No computador a barra vira menu lateral. */
+  --topo: 4rem;
   --raio-botao: 14px;
   --raio-grande: 16px;
   --titulo: 'Manrope Variable', 'Manrope', system-ui, sans-serif;
@@ -319,7 +321,7 @@ details.bloco[open] > summary { margin-bottom: 0.6rem; }
 .simulacao tr.atual td { font-weight: 700; background: var(--menta); }
 
 /* ---------- A etiqueta: o rolo de papel ---------- */
-.lateral { position: sticky; top: 4.5rem; width: max-content; max-width: 26rem; }
+.lateral { position: sticky; top: calc(var(--topo) + 0.5rem); width: max-content; max-width: 26rem; }
 .lateral h2 { font-size: 0.95rem; margin-bottom: 0.5rem; }
 .rolo {
   background: #f3efe2;
@@ -342,7 +344,7 @@ details.bloco[open] > summary { margin-bottom: 0.6rem; }
 .etiqueta-controles .campo select, .etiqueta-controles .campo input:not([type='checkbox']) { width: 100%; }
 .etiqueta-controles .campos-linha > .campo { flex: 1 1 8rem; }
 .etiqueta-controles .grande { width: 100%; margin-top: 0.5rem; }
-.etiqueta-previa { display: flex; flex-direction: column; gap: 0.75rem; min-width: 0; position: sticky; top: 4.5rem; }
+.etiqueta-previa { display: flex; flex-direction: column; gap: 0.75rem; min-width: 0; position: sticky; top: calc(var(--topo) + 0.5rem); }
 .nota-reimpressao { background: var(--menta); padding: 0.5rem 0.75rem; border-radius: var(--raio); margin-top: 0; }
 .bloqueado { text-align: center; padding: 2.5rem 1rem; }
 .bloqueado .botao { margin-top: 0.75rem; }
@@ -388,12 +390,13 @@ details.bloco[open] > summary { margin-bottom: 0.6rem; }
 .tabela-parametros .numero { width: 7rem; }
 
 /* ---------- Telas menores ---------- */
-@media (max-width: 1100px) {
+@media (max-width: 1240px) {
   .lateral { position: static; width: auto; max-width: none; }
   .etiqueta-passo { grid-template-columns: 1fr; }
   .etiqueta-previa { position: static; order: -1; }
 }
 @media (max-width: 760px) {
+  :root { --topo: 3.5rem; }
   main { padding: 1rem 0.9rem calc(6rem + env(safe-area-inset-bottom)); }
   .topo { gap: 0.75rem; padding: 0 0.9rem; min-height: 3.5rem; }
   .topo nav { display: none; }
@@ -560,8 +563,8 @@ details.bloco[open] > summary { margin-bottom: 0.6rem; }
 .icone { width: 1.25rem; height: 1.25rem; flex: none; }
 .subtitulo { color: var(--suave); margin: 0.2rem 0 0; }
 .inicio { max-width: 44rem; display: flex; flex-direction: column; gap: 1rem; }
-.inicio > h1 { margin-bottom: -0.75rem; }
-.inicio > .grande { gap: 0.6rem; }
+.inicio-cabeca, .inicio-colunas { display: flex; flex-direction: column; gap: 1rem; }
+.inicio-cabeca .grande { gap: 0.6rem; }
 
 /* O que falta: o bloco de destaque do Início. Papel creme, grupos na ordem do trabalho, cada linha leva ao lugar de resolver. */
 .o-que-falta { background: var(--creme); border: 1px solid var(--borda); border-radius: var(--raio-grande); padding: 1.1rem 1.25rem 0.75rem; }
@@ -596,6 +599,8 @@ details.bloco[open] > summary { margin-bottom: 0.6rem; }
 .atalhos li + li { border-top: 1px solid var(--borda); }
 .atalho-prato { display: grid; grid-template-columns: auto 1fr auto auto; align-items: center; gap: 0.9rem; padding: 0.7rem 0.25rem; text-decoration: none; color: var(--tinta); border-radius: 12px; }
 .atalho-prato:hover { background: var(--menta-suave); color: var(--tinta); }
+/* A seta fica sempre na última coluna, com ou sem preço, para as linhas alinharem. */
+.atalho-prato > .seta { grid-column: 4; }
 .atalho-prato .foto, .linha-prato .foto { width: 4.75rem; height: 3.75rem; border-radius: 12px; object-fit: cover; background: var(--menta-suave); display: grid; place-items: center; color: var(--agua); }
 .atalho-prato .foto.sem .icone, .linha-prato .foto.sem .icone { width: 1.7rem; height: 1.7rem; }
 .linha-prato .foto { width: 3.75rem; height: 3rem; }
@@ -683,7 +688,7 @@ details.bloco[open] > summary { margin-bottom: 0.6rem; }
 .editor-cardapio { display: grid; grid-template-columns: minmax(20rem, 30rem) minmax(0, 1fr); gap: 1.5rem; align-items: start; }
 .editor-controles { display: flex; flex-direction: column; gap: 1rem; min-width: 0; }
 .editor-controles .bloco { margin: 0; }
-.editor-previa { position: sticky; top: 5rem; min-width: 0; padding: 1.25rem; border-radius: 20px; background: #f3efe2; }
+.editor-previa { position: sticky; top: calc(var(--topo) + 1rem); min-width: 0; padding: 1.25rem; border-radius: 20px; background: #f3efe2; }
 .escala { overflow: hidden; }
 .escala > div { box-shadow: 0 2px 10px rgb(60 50 20 / 0.18); }
 .grade-escolhas { display: grid; grid-template-columns: auto 1fr; gap: 0.5rem 0.9rem; align-items: center; margin: 0.25rem 0 0.75rem; font-size: 0.9rem; color: var(--suave); }
@@ -728,7 +733,7 @@ label.botao { position: relative; }
 .cor input { width: 2.75rem; height: 2.75rem; padding: 0.15rem; flex: none; }
 .cor > span { display: flex; flex-direction: column; font-size: 0.9rem; }
 .cor .detalhe { color: var(--suave); font-size: 0.8rem; font-variant-numeric: tabular-nums; }
-.amostra-identidade { position: sticky; top: 5rem; display: flex; flex-direction: column; gap: 0.45rem; padding: 1.5rem 1.25rem; border-radius: 6px; background: var(--c-fundo); color: var(--c-texto); font-family: var(--f-txt); box-shadow: 0 2px 10px rgb(60 50 20 / 0.18); }
+.amostra-identidade { position: sticky; top: calc(var(--topo) + 1rem); display: flex; flex-direction: column; gap: 0.45rem; padding: 1.5rem 1.25rem; border-radius: 6px; background: var(--c-fundo); color: var(--c-texto); font-family: var(--f-txt); box-shadow: 0 2px 10px rgb(60 50 20 / 0.18); }
 .amostra-titulo { font-family: var(--f-tit); font-size: 1.7rem; font-weight: 700; color: var(--c-destaque); text-align: center; margin-bottom: 0.4rem; }
 .amostra-linha { display: flex; justify-content: space-between; gap: 1rem; font-family: var(--f-tit); font-weight: 600; font-size: 1.05rem; }
 .amostra-preco { color: var(--c-destaque); }
@@ -737,7 +742,7 @@ label.botao { position: relative; }
 .cardapio-publico { min-height: 100vh; padding: 0; display: flex; justify-content: center; }
 .cardapio-publico-folha { width: 100%; }
 
-@media (max-width: 1100px) {
+@media (max-width: 1240px) {
   .editor-cardapio { grid-template-columns: 1fr; }
   .editor-previa { position: static; order: -1; padding: 0.75rem; }
   .identidade { grid-template-columns: 1fr; }
@@ -828,7 +833,7 @@ button.link { white-space: normal; overflow-wrap: anywhere; height: auto; backgr
 .guia.concluida p { margin: 0; font-weight: 600; color: var(--verde); flex: 1 1 18rem; }
 
 .secoes-ficha { display: flex; flex-direction: column; gap: 0.75rem; min-width: 0; }
-.secao-ficha { scroll-margin-top: 5rem; }
+.secao-ficha { scroll-margin-top: calc(var(--topo) + 1rem); }
 .secao-ficha > h2 { margin: 0; font-size: inherit; }
 .secao-cabeca {
   width: 100%; min-height: 3.5rem; justify-content: flex-start; gap: 0.75rem; padding: 0.8rem 1.1rem;
@@ -843,7 +848,7 @@ button.link { white-space: normal; overflow-wrap: anywhere; height: auto; backgr
 .secao-ficha.aberta .secao-cabeca { border-color: var(--borda); background: var(--menta-suave); }
 .secao-corpo { padding-top: 0.75rem; }
 
-@media (max-width: 1100px) {
+@media (max-width: 1240px) {
   .ficha { grid-template-columns: minmax(0, 1fr); grid-template-areas: "guia" "lateral" "secoes"; }
 }
 @media (max-width: 760px) {
@@ -853,7 +858,7 @@ button.link { white-space: normal; overflow-wrap: anywhere; height: auto; backgr
   .secao-resumo { order: 3; flex: 1 1 100%; margin-left: 0; text-align: left; }
 }
 /* No celular, a prévia só aparece quando já há uma tabela para mostrar. */
-@media (max-width: 1100px) { .ficha > .lateral.vazia { display: none; } }
+@media (max-width: 1240px) { .ficha > .lateral.vazia { display: none; } }
 .guia-conta.ok { color: var(--ok); background: var(--ok-fundo); }
 
 /* ---------- Listas de fichas e de etiquetas ---------- */
@@ -913,17 +918,14 @@ button.link { white-space: normal; overflow-wrap: anywhere; height: auto; backgr
 .lc-papel .escala { pointer-events: none; }
 .lc-texto { padding: 0 0.25rem 0.25rem; }
 .alternar-vista { display: none; }
-@media (max-width: 1100px) {
-  .alternar-vista { display: block; position: sticky; top: 4rem; z-index: 5; padding: 0.5rem 0; margin-bottom: 0.5rem; background: var(--branco); }
+@media (max-width: 1240px) {
+  .alternar-vista { display: block; position: sticky; top: var(--topo); z-index: 5; padding: 0.5rem 0; margin-bottom: 0.5rem; background: var(--branco); }
   .alternar-vista .segmentos { display: flex; width: 100%; }
   .alternar-vista .segmentos button { flex: 1; }
   .editor-cardapio.modo-previa .editor-controles { display: none; }
   /* A prévia some da vista mas continua medida, para o ajuste de letra seguir certo. */
   .editor-cardapio.modo-editar { gap: 0; }
   .editor-cardapio.modo-editar .editor-previa { height: 0; padding: 0; overflow: hidden; visibility: hidden; }
-}
-@media (max-width: 760px) {
-  .alternar-vista { top: 3.5rem; }
 }
 @media (max-width: 760px) {
   .abas-cardapio { display: flex; flex-wrap: nowrap; overflow-x: auto; max-width: 100%; scrollbar-width: none; }
@@ -935,7 +937,7 @@ button.link { white-space: normal; overflow-wrap: anywhere; height: auto; backgr
 .mais-linhas { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; margin-top: 1rem; color: var(--suave); font-size: 0.9rem; }
 
 .ajustes-grade { display: grid; grid-template-columns: 16rem minmax(0, 1fr); gap: 1.5rem; align-items: start; }
-.ajustes-menu { position: sticky; top: 5rem; display: flex; flex-direction: column; gap: 0.25rem; }
+.ajustes-menu { position: sticky; top: calc(var(--topo) + 1rem); display: flex; flex-direction: column; gap: 0.25rem; }
 .ajustes-menu a { display: flex; align-items: center; gap: 0.6rem; padding: 0.6rem 0.75rem; border-radius: 12px; color: var(--tinta); text-decoration: none; }
 .ajustes-menu a:hover { background: var(--menta-suave); }
 .ajustes-menu a[aria-current='page'] { background: var(--menta); }
@@ -974,4 +976,82 @@ button.link { white-space: normal; overflow-wrap: anywhere; height: auto; backgr
   .pilha-celular td:empty { display: none; }
   .tabela-relatorio.pilha-celular tr.total { border-top: 2px solid var(--verde); }
   .tabela-relatorio.pilha-celular tr.total td, .tabela-relatorio.pilha-celular tr.total th { border-top: 0; }
+}
+
+/* ---------- Computador: menu lateral e telas que usam a largura ----------
+ * Abaixo de 1101 px fica a barra de cima (tablet) ou a de baixo (celular). Daqui para cima o menu mostra todas as
+ * seções de uma vez, na mesma ordem do celular, e as listas viram tabelas compactas. */
+.menu-lateral { display: none; }
+/* No tablet o nome do restaurante sai da barra de cima, para os cinco destinos caberem; ele aparece no Início. */
+@media (max-width: 1100px) { .marca .empresa { display: none; } }
+@media (min-width: 761px) and (max-width: 900px) {
+  .topo { gap: 1rem; }
+  .topo nav a { padding: 0 0.5rem; }
+  .topo nav a[aria-current='page']::after { left: 0.5rem; right: 0.5rem; }
+}
+@media (min-width: 761px) and (max-width: 830px) { .topo nav .icone { display: none; } }
+@media (min-width: 1101px) {
+  :root { --topo: 0px; }
+  .topo { display: none; }
+  .moldura { padding-left: 15rem; }
+  main { padding: 2rem 2.5rem 4rem; }
+  .aviso-flutuante { left: calc(50% + 7.5rem); }
+
+  .menu-lateral {
+    display: flex; flex-direction: column; position: fixed; inset: 0 auto 0 0; z-index: 10; width: 15rem;
+    padding: 1.4rem 0.75rem 0.9rem; background: var(--branco); border-right: 1px solid var(--borda); overflow-y: auto;
+  }
+  .menu-lateral .marca { padding: 0 0.7rem; }
+  .menu-lateral .marca img { height: 1.85rem; }
+  .empresa-lateral { margin: 0.5rem 0.75rem 0; font-size: 0.85rem; color: var(--suave); overflow-wrap: anywhere; }
+  .menu-lateral .troca-empresa { margin-top: 0.75rem; }
+  .menu-lateral .troca-empresa > .discreto { width: 100%; max-width: none; justify-content: space-between; }
+  .menu-lateral nav { display: flex; flex-direction: column; gap: 0.75rem; margin-top: 1.5rem; }
+  .menu-lateral ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.15rem; }
+  .menu-lateral ul + ul { padding-top: 0.75rem; border-top: 1px solid var(--borda); }
+  .menu-lateral nav a {
+    display: flex; align-items: center; gap: 0.75rem; min-height: 2.6rem; padding: 0 0.75rem; border-radius: 12px;
+    color: var(--suave); text-decoration: none; font-family: var(--titulo); font-weight: 600; font-size: 0.95rem;
+  }
+  .menu-lateral nav a:hover { background: var(--menta-suave); color: var(--verde); }
+  .menu-lateral nav a[aria-current='page'] { background: var(--menta); color: var(--verde); font-weight: 700; }
+  .menu-lateral nav .icone { width: 1.2rem; height: 1.2rem; }
+
+  .rodape-lateral { display: flex; flex-direction: column; gap: 0.2rem; margin-top: auto; padding-top: 0.9rem; border-top: 1px solid var(--borda); }
+  .rodape-lateral .salvo { font-size: 0.8rem; padding: 0 0.75rem 0.3rem; }
+  .quem-lateral { display: flex; align-items: center; gap: 0.7rem; padding: 0.45rem 0.6rem; border-radius: 12px; color: var(--tinta); text-decoration: none; }
+  .quem-lateral:hover { background: var(--menta-suave); color: var(--tinta); }
+  .quem-lateral[aria-current='page'] { background: var(--menta); }
+  .quem-lateral .avatar { width: 2.25rem; height: 2.25rem; }
+  .quem-texto { display: flex; flex-direction: column; min-width: 0; line-height: 1.3; }
+  .quem-nome { font-family: var(--titulo); font-weight: 700; font-size: 0.9rem; color: var(--verde); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .quem-detalhe { font-size: 0.8rem; color: var(--suave); }
+  .sair-lateral { justify-content: flex-start; min-height: 2.4rem; padding-inline: 0.75rem; font-weight: 600; font-size: 0.9rem; color: var(--suave); }
+  .sair-lateral:hover { background: var(--erro-fundo); color: var(--erro); }
+
+  /* Início: título e Nova ficha numa linha; o que falta e as fichas recentes lado a lado. */
+  .inicio { max-width: 72rem; gap: 1.75rem; }
+  .inicio-cabeca { flex-direction: row; align-items: flex-end; justify-content: space-between; }
+  .inicio-cabeca .largo { width: auto; }
+  .inicio-colunas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.75rem 2.5rem; align-items: start; }
+  .inicio-colunas > :only-child { grid-column: 1 / -1; }
+  .inicio-colunas .secao-inicio { margin-top: 0; }
+  .inicio-colunas .cabecalho-secao { min-height: 2.6rem; align-items: center; margin-bottom: 0.25rem; }
+
+  /* Fichas: uma tabela só, com nome e situação juntos e números alinhados à direita. */
+  .lista-pratos { gap: 0; background: var(--branco); border: 1px solid var(--borda); border-radius: var(--raio-grande); }
+  .lista-pratos > li + li { border-top: 1px solid var(--borda); }
+  .linha-prato { grid-template-columns: 3.75rem minmax(0, 1fr) 17rem 7rem; gap: 0.1rem 1.25rem; padding: 0.65rem 1rem; border: 0; border-radius: 0; background: transparent; }
+  .linha-prato .foto { grid-column: 1; grid-row: 1 / span 2; }
+  .linha-prato .nome { grid-column: 2; grid-row: 1; align-self: end; }
+  .linha-prato .situacao { grid-column: 2; grid-row: 2; align-self: start; }
+  .linha-prato .numeros { grid-column: 3; grid-row: 1 / span 2; }
+  .linha-prato > .botao { grid-column: 4; grid-row: 1 / span 2; min-height: 2.4rem; font-size: 0.9rem; }
+
+  /* Etiquetas: duas colunas, lidas em linha (a impressa por último fica no alto à esquerda). */
+  .lista-etiquetas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 2.5rem; padding: 0 1.25rem; }
+  .lista-etiquetas li:nth-child(2) { border-top: 0; }
+
+  .lista-ingredientes a { grid-template-columns: minmax(0, 1fr) minmax(0, 18rem) 11rem 1.25rem; }
+  .lista-ingredientes.sem-preco a { grid-template-columns: minmax(0, 1fr) minmax(0, 18rem) 1.25rem; }
 }
