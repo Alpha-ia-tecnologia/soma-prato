@@ -7,10 +7,9 @@ import { api } from '../../api.ts'
 import { useApp } from '../../estado.tsx'
 import { BotoesRelatorio } from '../../exportar.tsx'
 import { brl, Campo, data, lerNumero, Numero, pct } from '../../ui.tsx'
-import { agruparFaltas, PerguntaPreco } from './Perguntas.tsx'
 
 export function PassoPreco({ prato }: { prato: Prato }) {
-  const { info, salvarPrato, pode, e, ctx } = useApp()
+  const { info, salvarPrato, pode, e } = useApp()
   const a = info(prato.id)!.analise
   const c = a.custo
   const editar = pode('rt', 'gestor')
@@ -21,7 +20,6 @@ export function PassoPreco({ prato }: { prato: Prato }) {
   }
   const [extra, setExtra] = useState({ nome: '', custo: '' })
   const [conc, setConc] = useState({ nome: '', preco: '' })
-  const semPreco = [...agruparFaltas(a.faltasPreco).keys()].map((id) => ctx.ingredientes.get(id)).filter((x) => x !== undefined)
   const maior = Math.max(...c.partes.map((p) => p.custo ?? 0), 0.0001)
   const media = prato.preco.concorrentes.length ? prato.preco.concorrentes.reduce((s, x) => s + x.preco, 0) / prato.preco.concorrentes.length : null
   const meu = c.praticado ?? c.sugerido
@@ -48,20 +46,9 @@ export function PassoPreco({ prato }: { prato: Prato }) {
 
   return (
     <div className="passo">
-      {semPreco.length > 0 && (
-        <section className="perguntas">
-          {semPreco.map((ing) => (
-            <div className="pergunta" key={ing.id}>
-              <p className="titulo-pergunta"><a href={`#/ingrediente/${ing.id}`}>{ing.nome}</a> está sem preço de compra.</p>
-              <PerguntaPreco ing={ing} />
-            </div>
-          ))}
-        </section>
-      )}
-
       <section className="bloco">
         <div className="cabecalho-bloco">
-          <h2>Custo de uma embalagem{a.conteudo ? ` de ${numero(a.conteudo, 0)} ${a.unidade}` : ''}</h2>
+          <h3 className="titulo-bloco">Custo de uma embalagem{a.conteudo ? ` de ${numero(a.conteudo, 0)} ${a.unidade}` : ''}</h3>
           <BotoesRelatorio relatorio={ficha} nome={`ficha-de-custo-${prato.nome}`} />
         </div>
         <table className="tabela-custo">
@@ -82,7 +69,7 @@ export function PassoPreco({ prato }: { prato: Prato }) {
         </table>
         <p className="explica">Os ingredientes usam o preço de compra mais recente e o fator de correção (casca, osso, aparas).</p>
 
-        <h3>Outros custos por embalagem</h3>
+        <h4>Outros custos por embalagem</h4>
         {prato.preco.extras.length > 0 && (
           <ul className="lista-simples">
             {prato.preco.extras.map((x) => (
@@ -110,7 +97,7 @@ export function PassoPreco({ prato }: { prato: Prato }) {
       </section>
 
       <section className="bloco">
-        <h2>Preço de venda</h2>
+        <h3 className="titulo-bloco">Preço de venda</h3>
         <div className="campos-linha">
           <Campo rotulo="CMV desejado" ajuda={`Custo da mercadoria ÷ preço. Padrão da empresa: ${pct(e.empresa.cmvPadrao)}.`}>
             {(id) => <span className="cmv-controle">
@@ -149,7 +136,7 @@ export function PassoPreco({ prato }: { prato: Prato }) {
       <ValidarPreco prato={prato} />
 
       <section className="bloco">
-        <h2>Concorrentes</h2>
+        <h3 className="titulo-bloco">Concorrentes</h3>
         {prato.preco.concorrentes.length > 0 && (
           <ul className="lista-simples">
             {prato.preco.concorrentes.map((x) => (
@@ -215,7 +202,7 @@ function ValidarPreco({ prato }: { prato: Prato }) {
   }
   return (
     <section className="bloco">
-      <h2>Preço para o cardápio</h2>
+      <h3 className="titulo-bloco">Preço para o cardápio</h3>
       {!val && <p>O preço de venda ainda não foi validado. Sem a validação do gestor, o prato não entra no cardápio.</p>}
       {val && !mudou && <p className="ok-texto">Preço de venda validado: {brl(val.preco)}, por {val.por} em {data(val.em)}{val.cmv !== null ? `, com CMV de ${pct(val.cmv, 1)}` : ''}.</p>}
       {val && mudou && <p className="alerta-texto">O preço mudou depois da validação: validado {brl(val.preco)} em {data(val.em)}, agora {brl(venda)}. Os cardápios continuam com {brl(val.preco)} até nova validação.</p>}

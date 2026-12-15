@@ -13,7 +13,7 @@ import { api, baixar, nomeArquivo } from '../../api.ts'
 import { useApp } from '../../estado.tsx'
 import { baixarRelatorio } from '../../exportar.tsx'
 import { Campo, data, DesenhoSvg, Dialogo, Numero, rasterizar, Segmentos } from '../../ui.tsx'
-import { fmt, Perguntas } from './Perguntas.tsx'
+import { fmt } from './Perguntas.tsx'
 
 const grupos = [...new Set(PORCOES.map((p) => p.grupo))]
 
@@ -32,7 +32,7 @@ export function PassoTabela({ prato }: { prato: Prato }) {
   return (
     <div className="passo">
       <section className="bloco">
-        <h2>Porção</h2>
+        <h3 className="titulo-bloco">Porção</h3>
         <div className="campos-linha">
           <Campo rotulo="Tipo de alimento (Anexo V da IN 75)" ajuda={ref ? `Porção de referência: ${numero(ref.qtd)} ${ref.un} (${ref.medida}).` : undefined}>
             {(id) => (
@@ -64,12 +64,10 @@ export function PassoTabela({ prato }: { prato: Prato }) {
         )}
       </section>
 
-      <Perguntas prato={prato} />
-
       {a.tabela ? <SecaoTabela prato={prato} a={a} editar={editar} /> : (
         <section className="bloco">
-          <h2>Tabela nutricional</h2>
-          <p className="vazio-curto">A tabela aparece quando a receita estiver completa. <a href={`#/prato/${prato.id}`}>Responder as perguntas da receita</a></p>
+          <h3 className="titulo-bloco">Tabela nutricional</h3>
+          <p className="vazio-curto">A tabela aparece quando a receita estiver completa. <a href={`#/prato/${prato.id}`}>Responder o que falta</a></p>
         </section>
       )}
 
@@ -102,7 +100,7 @@ function SecaoTabela({ prato, a, editar }: { prato: Prato; a: Analise; editar: b
   return (
     <section className="bloco">
       <div className="cabecalho-bloco">
-        <h2>Tabela nutricional</h2>
+        <h3 className="titulo-bloco">Tabela nutricional</h3>
         <span className="botoes">
           <button className="discreto" onClick={() => void exportar('svg')}>Baixar SVG</button>
           <button className="discreto" onClick={() => void exportar('png')}>Baixar PNG</button>
@@ -179,7 +177,7 @@ function SecaoRotulo({ prato, a, editar }: { prato: Prato; a: Analise; editar: b
   const adv = [a.advertencias.alergicos, a.advertencias.lactose, a.advertencias.gluten].filter(Boolean)
   return (
     <section className="bloco">
-      <h2>O que vai no rótulo</h2>
+      <h3 className="titulo-bloco">O que vai no rótulo</h3>
       <dl className="rotulo-lista">
         <div>
           <dt>Lista de ingredientes</dt>
@@ -320,7 +318,7 @@ function Aprovacao({ prato }: { prato: Prato }) {
   if (prato.tipo !== 'prato') return null
   if (i.situacao === 'imprimir') return (
     <section className="bloco aprovado">
-      <h2>Aprovado</h2>
+      <h3 className="titulo-bloco">Aprovado</h3>
       <p>Versão {i.aprovacao!.numero}, aprovada por {i.aprovacao!.aprovadoPor} em {data(i.aprovacao!.aprovadoEm)}. Qualquer mudança que altere o rótulo pede nova aprovação.</p>
       <a className="botao primario" href={`#/prato/${prato.id}/etiqueta`}>Ir para a etiqueta</a>
     </section>
@@ -339,7 +337,7 @@ function Aprovacao({ prato }: { prato: Prato }) {
   }
   return (
     <section className="bloco aprovacao">
-      <h2>Aprovação do RT</h2>
+      <h3 className="titulo-bloco">Aprovação do RT</h3>
       {i.mudouDesdeAprovacao && antes && (
         <div className="mudancas">
           <p>Mudou desde a versão {antes.numero}:</p>

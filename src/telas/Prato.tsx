@@ -1,8 +1,12 @@
-import { useMemo } from 'react'
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { numero } from '../../shared/arredondar.ts'
 import { MODELOS_PADRAO, montarEtiqueta, dadosDoRotulo } from '../../shared/rotulo/etiqueta.ts'
 import type { Prato } from '../../shared/tipos.ts'
 import { useApp } from '../estado.tsx'
-import { brl, DesenhoSvg } from '../ui.tsx'
+import { brl, DesenhoSvg, pct } from '../ui.tsx'
+import { Icone } from '../icones.tsx'
+import { GuiaFicha, type Secao } from './prato/Guia.tsx'
+import { agruparFaltas } from './prato/Perguntas.tsx'
 import { contarPerguntas } from './Pratos.tsx'
 import { PassoIngredientes } from './prato/PassoIngredientes.tsx'
 import { PassoTabela } from './prato/PassoTabela.tsx'
@@ -15,23 +19,66 @@ export function usePrato(id: string): { prato: Prato | null; muda: (f: (p: Prato
   return { prato, podeEditar: pode('rt'), muda: (f) => prato && salvarPrato(f(structuredClone(prato))) }
 }
 
+const DO_PASSO: Record<string, Secao> = { tabela: 'tabela', preco: 'preco', etiqueta: 'etiqueta' }
+
+/** A ficha numa página só: o que falta no topo, depois as seções que abrem e fecham. */
 export function TelaPrato({ id, passo, extra }: { id: string; passo: string; extra?: string }) {
   const { info, pode } = useApp()
   const { prato, muda, podeEditar } = usePrato(id)
+  // Com perguntas no topo, a receita começa fechada: as mesmas linhas já estão na pergunta.
+  const [abertas, setAbertas] = useState<Set<Secao>>(() => {
+    const i = info(id)
+    const perguntas = i && pode('rt') ? contarPerguntas(i) : 0
+    return new Set(DO_PASSO[passo] ? [DO_PASSO[passo]] : perguntas && prato?.itens.length ? [] : ['receita'])
+  })
+  const abrir = useCallback((s: Secao) => {
+    setAbertas((a) => (a.has(s) ? a : new Set(a).add(s)))
+    requestAnimationFrame(() => { document.getElementById(`secao-${s}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }) })
+  }, [])
+  // Os links de sempre (#/prato/id/tabela, /preco, /etiqueta) abrem a seção certa.
+  useEffect(() => {
+    const ver = (): void => {
+      const [sec, pid, p] = decodeURIComponent(location.hash.replace(/^#\/?/, '')).split('/')
+      if (sec === 'prato' && pid === id && p && DO_PASSO[p]) abrir(DO_PASSO[p])
+    }
+    ver()
+    window.addEventListener('hashchange', ver)
+    return () => window.removeEventListener('hashchange', ver)
+  }, [id, abrir])
+
   const i = prato ? info(id) : null
   if (!prato || !i) return <div className="pagina"><p>Prato não encontrado. <a href="#/pratos">Voltar aos pratos</a></p></div>
 
-  const perguntas = contarPerguntas(i)
   const preparo = prato.tipo === 'preparo'
-  const passos: { id: string; nome: string; nota?: string; ok?: boolean; visivel: boolean }[] = [
-    { id: '', nome: 'Ingredientes', nota: perguntas ? `${perguntas} ${perguntas === 1 ? 'pergunta' : 'perguntas'}` : undefined, visivel: true },
-    { id: 'tabela', nome: 'Tabela', nota: i.situacao === 'aprovar' && !perguntas ? 'aprovar' : undefined, visivel: !preparo },
-    { id: 'preco', nome: 'Preço', nota: i.analise.custo.acimaDaMeta ? 'acima da meta' : undefined, visivel: !preparo && pode('rt', 'gestor', 'admin') },
-    { id: 'etiqueta', nome: 'Etiqueta', nota: i.situacao === 'imprimir' ? 'pronta' : undefined, ok: true, visivel: !preparo },
+  const a = i.analise
+  const c = a.custo
+  const semPreco = agruparFaltas(a.faltasPreco).size
+  const alternar = (s: Secao): void => setAbertas((x) => { const n = new Set(x); if (n.has(s)) n.delete(s); else n.add(s); return n })
+  const unidade = prato.estado === 'liquido' ? 'ml' : 'g'
+  const n = prato.itens.length
+  const secoes: { id: Secao; nome: string; resumo: string; visivel: boolean; conteudo: () => ReactNode }[] = [
+    {
+      id: 'receita', nome: 'Receita', visivel: true, conteudo: () => <PassoIngredientes prato={prato} />,
+      resumo: n ? `${n} ${n === 1 ? 'ingrediente' : 'ingredientes'}, ${a.receita.pesoFinal ? `rende ${numero(a.receita.pesoFinal, 0)} ${unidade}` : 'falta o rendimento'}` : 'Sem ingredientes',
+    },
+    {
+      id: 'tabela', nome: 'Tabela e aprovação', visivel: !preparo, conteudo: () => <PassoTabela prato={prato} />,
+      resumo: i.situacao === 'completar' ? 'Falta responder o que está acima'
+        : i.situacao === 'aprovar' ? (i.mudouDesdeAprovacao ? `Mudou depois da versão ${i.aprovacao!.numero}` : 'Pronta para a aprovação do RT')
+          : `Versão ${i.aprovacao!.numero} aprovada`,
+    },
+    {
+      id: 'preco', nome: 'Preço', visivel: !preparo && pode('rt', 'gestor', 'admin'), conteudo: () => <PassoPreco prato={prato} />,
+      resumo: semPreco ? `${semPreco} ${semPreco === 1 ? 'ingrediente' : 'ingredientes'} sem preço`
+        : c.total === null ? 'O custo sai com a receita completa'
+        : `Custo ${brl(c.total)}, ${c.praticado !== null ? `vende a ${brl(c.praticado)}, CMV ${pct(c.cmvPraticado)}${c.acimaDaMeta ? ', acima da meta' : ''}` : `sugerido ${brl(c.sugerido)}`}`,
+    },
+    {
+      id: 'etiqueta', nome: 'Etiqueta e impressão', visivel: !preparo, conteudo: () => <PassoEtiqueta prato={prato} reimprimir={extra} />,
+      resumo: i.situacao === 'imprimir' ? 'Pronta para imprimir' : 'Sai depois da aprovação',
+    },
   ]
-  const visiveis = passos.filter((p) => p.visivel)
-  const atual = visiveis.find((p) => p.id === passo) ?? visiveis[0]!
-  const situacaoTexto = { completar: 'Incompleto', aprovar: 'Esperando aprovação', imprimir: `Versão ${i.aprovacao?.numero} aprovada` }[i.situacao]
+  const comLateral = !preparo && !abertas.has('etiqueta')
 
   return (
     <div className="pagina pagina-prato">
@@ -40,29 +87,29 @@ export function TelaPrato({ id, passo, extra }: { id: string; passo: string; ext
         {podeEditar ? (
           <input className="nome-prato" value={prato.nome} aria-label="Nome do prato" onChange={(ev) => muda((p) => ({ ...p, nome: ev.target.value }))} onBlur={(ev) => !ev.target.value.trim() && muda((p) => ({ ...p, nome: 'Sem nome' }))} />
         ) : <h1 className="nome-prato">{prato.nome}</h1>}
-        {!preparo && <span className={`chip ${i.situacao}`}>{situacaoTexto}</span>}
+        {!preparo && <span className={`chip ${i.situacao}`}>{{ completar: 'Incompleta', aprovar: 'Esperando aprovação', imprimir: `Versão ${i.aprovacao?.numero} aprovada` }[i.situacao]}</span>}
       </div>
 
-      {visiveis.length > 1 && (
-        <nav className="passos" aria-label="Passos">
-          {visiveis.map((p, n) => (
-            <a key={p.id} href={`#/prato/${id}${p.id ? `/${p.id}` : ''}`} aria-current={p.id === atual.id ? 'step' : undefined}>
-              <span className="num">{n + 1}</span>
-              <span>{p.nome}</span>
-              {p.nota && <span className={`nota${p.ok ? ' ok' : ''}`}>{p.nota}</span>}
-            </a>
-          ))}
-        </nav>
-      )}
-
-      <div className="duas-colunas">
-        <div className="principal">
-          {atual.id === '' && <PassoIngredientes prato={prato} />}
-          {atual.id === 'tabela' && <PassoTabela prato={prato} />}
-          {atual.id === 'preco' && <PassoPreco prato={prato} />}
-          {atual.id === 'etiqueta' && <PassoEtiqueta prato={prato} reimprimir={extra} />}
+      <div className={`ficha${comLateral ? '' : ' sem-lateral'}`}>
+        <GuiaFicha key={prato.id} prato={prato} abrir={abrir} />
+        {comLateral && <Lateral prato={prato} />}
+        <div className="secoes-ficha">
+          {secoes.filter((s) => s.visivel).map((s) => {
+            const aberta = abertas.has(s.id)
+            return (
+              <section key={s.id} id={`secao-${s.id}`} className={`secao-ficha${aberta ? ' aberta' : ''}`}>
+                <h2>
+                  <button className="secao-cabeca" aria-expanded={aberta} aria-controls={`corpo-${s.id}`} onClick={() => alternar(s.id)}>
+                    <span className="secao-nome">{s.nome}</span>
+                    <span className="secao-resumo">{s.resumo}</span>
+                    <Icone nome="seta" className="secao-seta" />
+                  </button>
+                </h2>
+                {aberta && <div className="secao-corpo" id={`corpo-${s.id}`}>{s.conteudo()}</div>}
+              </section>
+            )
+          })}
         </div>
-        {atual.id !== 'etiqueta' && !preparo && <Lateral prato={prato} />}
       </div>
     </div>
   )
@@ -79,7 +126,7 @@ function Lateral({ prato }: { prato: Prato }) {
   }, [i, prato, modelo])
   const c = i.analise.custo
   return (
-    <aside className="lateral" aria-label="Prévia">
+    <aside className={`lateral${d ? '' : ' vazia'}`} aria-label="Prévia">
       <h2>Etiqueta, ao vivo</h2>
       <div className="rolo">
         {d ? <div className="etiqueta-no-rolo"><DesenhoSvg d={d} titulo={`Prévia da etiqueta de ${prato.nome}`} /></div>

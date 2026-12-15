@@ -98,7 +98,7 @@ export function PassoEtiqueta({ prato, reimprimir }: { prato: Prato; reimprimir?
 
   if (i.situacao !== 'imprimir') return (
     <section className="bloco bloqueado">
-      <h2>A etiqueta ainda não pode sair</h2>
+      <h3 className="titulo-bloco">A etiqueta ainda não pode sair</h3>
       {i.situacao === 'completar'
         ? <><p>Faltam respostas para fechar a tabela.</p><a className="botao primario" href={`#/prato/${prato.id}`}>Responder as perguntas</a></>
         : <><p>{i.mudouDesdeAprovacao ? `O prato mudou depois da versão ${i.aprovacao!.numero}. ` : ''}A nutricionista responsável técnica precisa aprovar a tabela antes da primeira impressão.</p><a className="botao primario" href={`#/prato/${prato.id}/tabela`}>{rt ? 'Revisar e aprovar' : 'Ver a tabela'}</a></>}

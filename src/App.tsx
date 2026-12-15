@@ -138,7 +138,7 @@ function Moldura({ sair }: { sair: () => void }) {
   const [secao] = rota
   let tela
   if (secao === 'nova') tela = <TelaAssistente />
-  else if (secao === 'prato' && rota[1]) tela = <TelaPrato id={rota[1]} passo={rota[2] ?? ''} extra={rota[3]} />
+  else if (secao === 'prato' && rota[1]) tela = <TelaPrato key={rota[1]} id={rota[1]} passo={rota[2] ?? ''} extra={rota[3]} />
   else if (secao === 'pratos') tela = <TelaPratos aba={rota[1]} />
   else if (secao === 'ingredientes') tela = <TelaIngredientes />
   else if (secao === 'ingrediente' && rota[1]) tela = <TelaIngrediente id={rota[1]} />

@@ -4,7 +4,7 @@ import { useApp } from '../../estado.tsx'
 import { Campo, Numero, Segmentos } from '../../ui.tsx'
 import { Buscador, type Escolha } from './Buscador.tsx'
 import { Entrada } from './Entrada.tsx'
-import { fmt, Perguntas, textoFaltaItem } from './Perguntas.tsx'
+import { fmt, textoFaltaItem } from './Perguntas.tsx'
 
 export function PassoIngredientes({ prato }: { prato: Prato }) {
   const { info, ctx, salvarPrato, pode } = useApp()
@@ -36,7 +36,7 @@ export function PassoIngredientes({ prato }: { prato: Prato }) {
   return (
     <div className="passo">
       <section className="bloco">
-        <h2>Receita</h2>
+        <h3 className="titulo-bloco">Ingredientes</h3>
         <p className="explica">Coloque tudo o que vai na receita inteira, com o peso de cada coisa. O sal e o óleo também contam.</p>
         {editar && <Entrada prato={prato} />}
         {editar && <Buscador escolher={adicionar} excluirPrato={prato.id} />}
@@ -57,7 +57,7 @@ export function PassoIngredientes({ prato }: { prato: Prato }) {
       </section>
 
       <section className="bloco">
-        <h2>Rendimento</h2>
+        <h3 className="titulo-bloco">Rendimento</h3>
         <div className="campos-linha">
           <Campo rotulo="O prato é">{() => <Segmentos rotulo="Estado do prato" valor={prato.estado} opcoes={[['solido', 'Sólido ou pastoso'], ['liquido', 'Líquido']]} mudar={(v) => editar && muda((p) => { p.estado = v })} />}</Campo>
           <Campo
@@ -75,13 +75,6 @@ export function PassoIngredientes({ prato }: { prato: Prato }) {
         {precisaFator && <p className="dica">Pesar a receita pronta responde de uma vez quanto cada ingrediente rende.</p>}
       </section>
 
-      <Perguntas prato={prato} />
-      {a.faltasPrato.length === 0 && a.faltas.length === 0 && prato.itens.length > 0 && prato.tipo === 'prato' && (
-        <div className="pronto-proximo">
-          <p>Tudo respondido. A tabela está montada.</p>
-          <a className="botao primario" href={`#/prato/${prato.id}/tabela`}>Ver a tabela</a>
-        </div>
-      )}
     </div>
   )
 }
@@ -160,5 +153,28 @@ function LinhaItem({ prato, item, faltas, mudar, retirar, editar }: { prato: Pra
       {editar && <button className="retirar" onClick={retirar} aria-label={`Retirar ${ing.nome}`}>Retirar</button>}
       {textos.length > 0 && <p className="falta-item">{textos.join(' ')}</p>}
     </li>
+  )
+}
+
+/** Uma linha da receita sozinha, para responder o que falta nela fora da lista. */
+export function ItemDaReceita({ prato, itemId }: { prato: Prato; itemId: string }) {
+  const { info, salvarPrato, pode } = useApp()
+  const a = info(prato.id)!.analise
+  const item = prato.itens.find((i) => i.id === itemId)
+  if (!item) return <p className="vazio-curto">Esta linha saiu da receita.</p>
+  const muda = (f: (p: Prato) => void): void => {
+    const novo = structuredClone(prato)
+    f(novo)
+    salvarPrato(novo)
+  }
+  return (
+    <ul className="itens">
+      <LinhaItem
+        prato={prato} item={item} editar={pode('rt')}
+        faltas={a.faltas.filter((f) => 'itemId' in f && f.itemId === itemId)}
+        mudar={(m) => muda((p) => { p.itens = p.itens.map((i) => (i.id === itemId ? { ...i, ...m } : i)) })}
+        retirar={() => muda((p) => { p.itens = p.itens.filter((i) => i.id !== itemId) })}
+      />
+    </ul>
   )
 }

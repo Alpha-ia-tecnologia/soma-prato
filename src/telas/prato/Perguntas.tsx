@@ -16,26 +16,7 @@ export function agruparFaltas(faltas: Falta[]): Map<string, Falta[]> {
   return m
 }
 
-/** Cartões de pergunta sobre os ingredientes e sobre o prato. As do item aparecem na própria linha. */
-export function Perguntas({ prato, so }: { prato: Prato; so?: 'prato' | 'ingredientes' }) {
-  const { info, ctx, pode } = useApp()
-  const i = info(prato.id)!
-  const grupos = agruparFaltas(i.analise.faltas)
-  const doPrato = i.analise.faltasPrato.filter((f) => f.tipo !== 'semItens')
-  if (!grupos.size && !doPrato.length) return null
-  const editar = pode('rt')
-  return (
-    <section className="perguntas" aria-label="Perguntas">
-      {so !== 'ingredientes' && doPrato.map((f) => <PerguntaPrato key={f.tipo + (f.chave ?? '')} prato={prato} f={f} editar={editar} />)}
-      {so !== 'prato' && [...grupos].map(([id, fs]) => {
-        const ing = ctx.ingredientes.get(id)
-        return ing ? <PerguntaIngrediente key={id} ing={ing} faltas={fs} editar={editar} /> : null
-      })}
-    </section>
-  )
-}
-
-function PerguntaPrato({ prato, f, editar }: { prato: Prato; f: FaltaPrato; editar: boolean }) {
+export function PerguntaPrato({ prato, f, editar }: { prato: Prato; f: FaltaPrato; editar: boolean }) {
   const { salvarPrato, info } = useApp()
   const a = info(prato.id)!.analise
   const muda = (m: Partial<Prato>): void => salvarPrato({ ...structuredClone(prato), ...m })
@@ -78,7 +59,7 @@ function PerguntaPrato({ prato, f, editar }: { prato: Prato; f: FaltaPrato; edit
 
 const UNIDADES_PRECO: Unidade[] = [...UNIDADES]
 
-function PerguntaIngrediente({ ing, faltas, editar }: { ing: Ingrediente; faltas: Falta[]; editar: boolean }) {
+export function PerguntaIngrediente({ ing, faltas, editar }: { ing: Ingrediente; faltas: Falta[]; editar: boolean }) {
   const { salvarIngrediente, e } = useApp()
   const muda = (f: (x: Ingrediente) => void): void => {
     const novo = structuredClone(ing)
@@ -100,7 +81,7 @@ function PerguntaIngrediente({ ing, faltas, editar }: { ing: Ingrediente; faltas
             {nutrientes.map((k) => (
               <label key={k}>
                 <span>{nomeNutriente(k)}</span>
-                {editar ? <Numero valor={null} mudar={(v) => v !== null && muda((x) => { x.composicao[k as ChaveComposicao] = { v, fonte, estimado: false } })} sufixo={k === 'sodio' ? 'mg' : 'g'} falta rotulo={nomeNutriente(k)} /> : <span className="falta-texto">não informado</span>}
+                {editar ? <Numero valor={ing.composicao[k as ChaveComposicao]?.v ?? null} mudar={(v) => v !== null && muda((x) => { x.composicao[k as ChaveComposicao] = { v, fonte, estimado: false } })} sufixo={k === 'sodio' ? 'mg' : 'g'} falta rotulo={nomeNutriente(k)} /> : <span className="falta-texto">não informado</span>}
               </label>
             ))}
           </div>
