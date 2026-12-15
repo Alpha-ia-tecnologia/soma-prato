@@ -12,7 +12,8 @@ const WebView = WebViewOriginal as unknown as React.ComponentType<Record<string,
 type Evento = { nativeEvent: { description?: string; statusCode: number; canGoBack: boolean } }
 
 const CHAVE = 'servidor'
-const PADRAO = 'http://192.168.100.8:3000'
+const PADRAO = 'https://soma-prato-soma-prato.gkgtsp.easypanel.host'
+const REDE_LOCAL = /^http:\/\/(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.|localhost)/i
 const VERDE = '#073F3A'
 const CREME = '#FAF7EE'
 
@@ -29,8 +30,11 @@ export default function App() {
 
   useEffect(() => {
     void AsyncStorage.getItem(CHAVE).then((s) => {
-      setServidor(s ?? PADRAO)
-      setEditando(!s)
+      // Quem instalou a versão antiga tem um endereço de rede local guardado: passa a usar o servidor na internet.
+      const guardado = s && !REDE_LOCAL.test(s) ? s : PADRAO
+      setServidor(guardado)
+      if (guardado !== s) void AsyncStorage.setItem(CHAVE, guardado)
+      setEditando(false)
       setCarregado(true)
     })
   }, [])
@@ -98,7 +102,7 @@ function Conectar({ inicial, erro, conectar }: { inicial: string; erro: string |
   return (
     <KeyboardAvoidingView style={[estilos.tela, estilos.conectar]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <Text style={estilos.marca}>SomaPrato</Text>
-      <Text style={estilos.texto}>Endereço do servidor do SomaPrato. No computador que roda o sistema, ele aparece ao iniciar (por exemplo, http://192.168.0.10:3000). O celular precisa estar no mesmo Wi-Fi.</Text>
+      <Text style={estilos.texto}>Endereço do servidor do SomaPrato. O padrão é o servidor na internet; só mude se a sua empresa usar outro endereço.</Text>
       {erro && <Text style={estilos.erro}>{erro}</Text>}
       <TextInput
         style={estilos.campo}
@@ -107,7 +111,7 @@ function Conectar({ inicial, erro, conectar }: { inicial: string; erro: string |
         autoCapitalize="none"
         autoCorrect={false}
         keyboardType="url"
-        placeholder="http://192.168.0.10:3000"
+        placeholder="https://seu-dominio"
         onSubmitEditing={() => conectar(normalizar(valor))}
       />
       <Pressable style={({ pressed }) => [estilos.botao, pressed && { opacity: 0.85 }]} onPress={() => conectar(normalizar(valor))}>

@@ -140,14 +140,14 @@ Com a chave da Anthropic no `.env`, troque o passo 3 por uma ficha nova lida de 
 
 O arquivo `SomaPrato.apk` abre o sistema dentro de um app, com ícone na tela do celular. É o mesmo sistema do navegador.
 
-Com o app hospedado no Easypanel:
+A versão 1.1 do app já vem apontada para o servidor na internet (o domínio do Easypanel). Não depende de nenhum computador ligado:
 1. Instale o APK. O Android pede para permitir a instalação de fora da loja: aceite para este arquivo.
-2. Abra o SomaPrato e informe `https://<domínio>`, o mesmo endereço do navegador. Toque em Conectar.
+2. Abra o SomaPrato. Ele entra direto na tela de login.
 3. Entre com o mesmo login e senha da web.
 
-Como o endereço é https, o microfone volta a funcionar e dá para ditar a receita pelo app. Será preciso gerar um APK novo com o domínio como endereço padrão; o APK atual ainda abre na tela do endereço, onde basta digitar o domínio.
+Quem tinha a versão antiga com um endereço de rede local guardado passa a usar o servidor na internet ao instalar a nova. Como o endereço é https, o microfone funciona e dá para ditar a receita pelo app. Para apontar para outro servidor, use o botão de trocar endereço do app.
 
-Para testar na rede local, rode `npm run demo` no computador, ligue o celular no mesmo Wi-Fi e informe o endereço que o computador mostra ("No celular, no mesmo Wi-Fi: http://...:3000"). Por ser http, gravar áudio não funciona nesse caso. Fotos, fichas, etiquetas e cardápios funcionam. Se não conectar, verifique se o firewall do computador libera a porta 3000.
+Para testar na rede local, troque o endereço no app, rode `npm run demo` no computador, ligue o celular no mesmo Wi-Fi e informe o endereço que o computador mostra ("No celular, no mesmo Wi-Fi: http://...:3000"). Por ser http, gravar áudio não funciona nesse caso. Fotos, fichas, etiquetas e cardápios funcionam. Se não conectar, verifique se o firewall do computador libera a porta 3000.
 
 O código do app está em `app-celular/` (Expo). Para gerar um APK novo: `cd app-celular && npm install && npx eas-cli build -p android --profile preview`.
 
