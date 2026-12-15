@@ -1,0 +1,9 @@
+node_modules/
+dist/
+dados/
+.env
+dados-demo/
+.superpowers/
+.impeccable/
+*.apk
+app-celular/node_modules/

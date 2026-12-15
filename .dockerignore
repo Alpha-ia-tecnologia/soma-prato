@@ -1,0 +1,17 @@
+node_modules
+dist
+dados
+dados-demo
+dados-origem
+.env
+.env.*
+!.env.example
+app-celular
+.superpowers
+.impeccable
+.github
+docs
+agente
+*.apk
+*.md
+Requisitos*

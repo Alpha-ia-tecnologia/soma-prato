@@ -1,0 +1,45 @@
+{
+  "expo": {
+    "name": "SomaPrato",
+    "slug": "somaprato",
+    "version": "1.0.0",
+    "orientation": "default",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#FAF7EE",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#FAF7EE"
+    },
+    "android": {
+      "package": "br.com.somaprato.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#FAF7EE",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png"
+      },
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO"
+      ],
+      "predictiveBackGestureEnabled": false
+    },
+    "plugins": [
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "usesCleartextTraffic": true
+          }
+        }
+      ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "f114d041-8b8b-4494-8fad-f95de9388535"
+      }
+    },
+    "owner": "ronaldo-alphaslz"
+  }
+}

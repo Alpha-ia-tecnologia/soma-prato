@@ -1,0 +1,122 @@
+/*
+ * Cardápio: folha própria e independente do resto do app. É a mesma folha que vai embutida no PNG e no PDF,
+ * por isso não usa variáveis nem classes de estilo.css. Unidades em em, a partir de --base × --k.
+ */
+.cdp {
+  --base: 14px;
+  --k: 1;
+  --esp: 1;
+  --tinta: var(--c-texto);
+  --papel: var(--c-fundo);
+  --marca: var(--c-destaque);
+  --marca2: var(--c-apoio);
+  position: relative;
+  box-sizing: border-box;
+  width: var(--w);
+  min-height: var(--h, auto);
+  height: var(--h, auto);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  padding: calc(2.6em * var(--esp)) calc(2.8em * var(--esp)) calc(2em * var(--esp));
+  background: var(--papel);
+  color: var(--tinta);
+  font-family: var(--f-txt);
+  font-size: calc(var(--base) * var(--k));
+  line-height: 1.35;
+  text-align: left;
+  -webkit-font-smoothing: antialiased;
+}
+.cdp *, .cdp *::before, .cdp *::after { box-sizing: border-box; }
+.cdp h1, .cdp h2, .cdp h3, .cdp p, .cdp figure { margin: 0; }
+.cdp-delivery { height: auto; min-height: 0; }
+
+/* Formatos: o corpo do texto acompanha o tamanho da peça. */
+.cdp-a4 { --base: 14px; }
+.cdp-a3 { --base: 19.5px; }
+.cdp-tv { --base: 21px; padding-inline: 3.4em; }
+.cdp-instagram { --base: 27px; }
+.cdp-delivery { --base: 30px; }
+
+.cdp-dens-arejado { --esp: 1.25; }
+.cdp-dens-compacto { --esp: 0.72; }
+
+/* Fundos: claro (papel da marca), escuro (papel na cor do texto) e cor (papel na cor de destaque). */
+.cdp-fundo-escuro { --papel: var(--c-texto); --tinta: var(--c-fundo); --marca: color-mix(in srgb, var(--c-destaque) 40%, var(--c-fundo)); --marca2: color-mix(in srgb, var(--c-apoio) 35%, var(--c-fundo)); }
+.cdp-fundo-cor { --papel: var(--c-destaque); --tinta: var(--c-fundo); --marca: var(--c-fundo); --marca2: var(--c-fundo); }
+
+/* ---------- Topo ---------- */
+.cdp-topo { display: flex; flex-direction: column; gap: 0.35em; margin-bottom: calc(1.8em * var(--esp)); }
+.cdp-al-centro .cdp-topo { align-items: center; text-align: center; }
+.cdp-logo { display: block; object-fit: contain; max-width: 60%; }
+.cdp-logo-pequeno { height: 3.2em; }
+.cdp-logo-medio { height: 5.4em; }
+.cdp-logo-grande { height: 8.4em; }
+.cdp-marca { font-family: var(--f-tit); font-size: 1.15em; font-weight: 600; color: var(--marca); }
+.cdp-titulo { font-family: var(--f-tit); font-size: 2.7em; font-weight: 650; line-height: 1.02; letter-spacing: -0.01em; color: var(--tinta); text-wrap: balance; }
+.cdp-sub { font-size: 1.05em; opacity: 0.82; max-width: 36em; text-wrap: pretty; }
+
+/* ---------- Seções ---------- */
+.cdp-corpo { flex: 1; display: flex; flex-direction: column; gap: calc(1.5em * var(--esp)); }
+.cdp-secao h2 { font-family: var(--f-tit); font-size: 1.5em; font-weight: 600; color: var(--marca); margin-bottom: calc(0.7em * var(--esp)); line-height: 1.1; }
+.cdp-al-centro .cdp-secao h2 { text-align: center; }
+.cdp-estilo-classico .cdp-secao h2 { display: flex; align-items: center; gap: 0.6em; }
+.cdp-estilo-classico.cdp-al-centro .cdp-secao h2::before,
+.cdp-estilo-classico .cdp-secao h2::after { content: ''; flex: 1; height: 1px; background: currentColor; opacity: 0.45; }
+.cdp-estilo-moderno .cdp-secao h2 { font-weight: 750; letter-spacing: -0.01em; padding-bottom: 0.25em; border-bottom: 0.12em solid var(--marca); }
+.cdp-estilo-rustico .cdp-secao h2 { font-size: 1.85em; }
+.cdp-estilo-minimalista .cdp-secao h2 { color: var(--tinta); font-weight: 500; opacity: 0.7; font-size: 1.2em; }
+
+.cdp-itens { display: grid; grid-template-columns: repeat(var(--col, 1), minmax(0, 1fr)); column-gap: calc(2.2em * var(--esp)); row-gap: calc(1.05em * var(--esp)); }
+
+/* ---------- Item ---------- */
+.cdp-item { display: flex; gap: 0.9em; break-inside: avoid; min-width: 0; }
+.cdp-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.22em; }
+.cdp-linha { display: flex; align-items: baseline; gap: 0.5em; }
+.cdp-nome { color: var(--tinta); font-family: var(--f-tit); font-size: 1.18em; font-weight: 600; line-height: 1.15; min-width: 0; }
+.cdp-pontos { flex: 1; min-width: 1em; border-bottom: 0.1em dotted currentColor; opacity: 0.45; transform: translateY(-0.25em); }
+.cdp-sep-linha .cdp-pontos { border-bottom-style: solid; border-bottom-width: 1px; }
+.cdp-sep-nenhum .cdp-pontos { border: 0; }
+.cdp-preco { font-family: var(--f-tit); font-size: 1.18em; font-weight: 650; color: var(--marca); white-space: nowrap; font-variant-numeric: tabular-nums lining-nums; }
+.cdp-desc { font-size: 0.93em; opacity: 0.86; text-wrap: pretty; }
+.cdp-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25em 0.9em; font-size: 0.8em; opacity: 0.9; font-variant-numeric: tabular-nums; }
+.cdp-meta > span { white-space: nowrap; }
+.cdp-selos { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.35em; }
+.cdp-selo { font-size: 0.95em; font-weight: 600; padding: 0.08em 0.5em; border: 1px solid currentColor; border-radius: 99em; color: var(--marca2); white-space: nowrap; }
+.cdp-fundo-cor .cdp-selo, .cdp-fundo-escuro .cdp-selo { color: var(--tinta); }
+.cdp-icone { display: inline-flex; width: 1.55em; height: 1.55em; border-radius: 50%; border: 1px solid currentColor; align-items: center; justify-content: center; opacity: 0.9; }
+.cdp-icone svg { width: 1.05em; height: 1.05em; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Foto ou ilustração */
+.cdp-foto { position: relative; flex: none; width: 5.4em; aspect-ratio: 1; border-radius: 0.5em; overflow: hidden; background: color-mix(in srgb, var(--tinta) 8%, transparent); }
+.cdp-foto img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.cdp-ilus { position: absolute; left: 0.3em; bottom: 0.3em; font-family: Arimo, Arial, sans-serif; font-size: 0.56em; font-weight: 700; line-height: 1; padding: 0.3em 0.45em; border-radius: 0.3em; background: rgb(255 255 255 / 0.88); color: #222; }
+
+/* Destaque: nome maior e faixa na cor da marca. */
+.cdp-item.destaque .cdp-nome { color: var(--marca); }
+.cdp-item.destaque { padding: 0.55em 0.7em; margin: -0.55em -0.7em; border-radius: 0.5em; background: color-mix(in srgb, var(--marca) 11%, transparent); }
+
+/* ---------- Modelos ---------- */
+/* Cartões: foto em cima, ocupando a largura. */
+.cdp-cartoes .cdp-item { flex-direction: column; gap: 0.55em; }
+.cdp-cartoes .cdp-foto { width: 100%; aspect-ratio: 4 / 3; border-radius: 0.6em; }
+.cdp-cartoes .cdp-ilus { font-size: 0.62em; }
+.cdp-cartoes .cdp-item.destaque { margin: 0; padding: 0.6em; }
+
+/* Destaque: o primeiro prato grande, com foto larga. */
+.cdp-destaque .cdp-item.principal { flex-direction: row; grid-column: 1 / -1; gap: 1.3em; align-items: center; }
+.cdp-destaque .cdp-item.principal .cdp-foto { width: 42%; aspect-ratio: 4 / 3; }
+.cdp-destaque .cdp-item.principal .cdp-nome { font-size: 1.7em; }
+.cdp-destaque .cdp-item.principal .cdp-preco { font-size: 1.5em; }
+
+/* ---------- Rodapé ---------- */
+.cdp-rodape { margin-top: calc(1.6em * var(--esp)); display: flex; align-items: flex-end; justify-content: space-between; gap: 1.5em; font-size: 0.78em; }
+.cdp-rodape-texto { display: flex; flex-direction: column; gap: 0.5em; min-width: 0; }
+.cdp-rodape-frase { font-size: 1.2em; font-weight: 600; }
+.cdp-legenda { display: flex; flex-wrap: wrap; gap: 0.35em 1em; opacity: 0.88; }
+.cdp-legenda span { display: inline-flex; align-items: center; gap: 0.35em; }
+.cdp-legenda .cdp-icone { width: 1.45em; height: 1.45em; }
+.cdp-nota { opacity: 0.7; }
+.cdp-qr { flex: none; display: flex; flex-direction: column; align-items: center; gap: 0.3em; text-align: center; }
+.cdp-qr svg { width: 6.5em; height: 6.5em; padding: 0.35em; background: #fff; border-radius: 0.3em; }
+.cdp-qr span { font-size: 0.9em; max-width: 9em; }

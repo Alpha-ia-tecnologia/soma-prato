@@ -1,0 +1,276 @@
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { ABA_ANTIGA, api, definirEmpresaDaAba } from './api.ts'
+import { ProvedorEstado, useApp, type Conta, type EstadoServidor, type Inicio } from './estado.tsx'
+import { Campo } from './ui.tsx'
+import { TelaPratos } from './telas/Pratos.tsx'
+import { TelaPrato } from './telas/Prato.tsx'
+import { TelaIngredientes, TelaIngrediente } from './telas/Ingredientes.tsx'
+import { TelaHistorico } from './telas/Historico.tsx'
+import { TelaAjustes } from './telas/Ajustes.tsx'
+import { TelaImpressao } from './telas/Impressao.tsx'
+import { TelaRelatorios } from './telas/Relatorios.tsx'
+import { TelaInicio, TelaMais, TelaEtiquetas } from './telas/Inicio.tsx'
+import { TelaConta } from './telas/Conta.tsx'
+import { TelaCardapios } from './telas/Cardapios.tsx'
+import { Icone, type NomeIcone } from './icones.tsx'
+import { CardapioPublico } from './cardapio/Publico.tsx'
+
+export function useRota(): string[] {
+  const ler = (): string[] => decodeURIComponent(location.hash.replace(/^#\/?/, '')).split('/').filter(Boolean)
+  const [r, setR] = useState(ler)
+  useEffect(() => {
+    const f = (): void => { setR(ler()); window.scrollTo(0, 0) }
+    window.addEventListener('hashchange', f)
+    return () => window.removeEventListener('hashchange', f)
+  }, [])
+  return r
+}
+export const ir = (...partes: string[]): void => { location.hash = `#/${partes.map(encodeURIComponent).join('/')}` }
+
+export function App() {
+  const publico = location.pathname.match(/^\/cardapio\/([a-z0-9]{8,24})\/?$/)
+  if (publico) return <CardapioPublico codigo={publico[1]!} />
+  return <AppInterno />
+}
+
+function AppInterno() {
+  const [fase, setFase] = useState<'carregando' | 'entrar' | 'criar' | 'pronto' | 'offline' | 'aba-antiga'>('carregando')
+  const [estado, setEstado] = useState<EstadoServidor | null>(null)
+  const [inicio, setInicio] = useState<Inicio | null>(null)
+
+  const aplicar = async (i: Inicio): Promise<void> => {
+    const novo = await api<EstadoServidor>('GET', '/api/estado', undefined, i.empresaAtual.id)
+    definirEmpresaDaAba(i.empresaAtual.id)
+    setEstado(novo)
+    setInicio(i)
+    setFase('pronto')
+  }
+  const carregar = async (): Promise<void> => {
+    try {
+      const i = await api<Inicio>('GET', '/api/inicio')
+      if (!i.usuario) { definirEmpresaDaAba(''); return setFase('entrar') }
+      await aplicar(i)
+    } catch {
+      setFase('offline')
+    }
+  }
+  useEffect(() => {
+    void carregar()
+    const expirou = (): void => setFase('entrar')
+    const antiga = (): void => setFase('aba-antiga')
+    window.addEventListener('sessao-expirou', expirou)
+    window.addEventListener('aba-antiga', antiga)
+    return () => {
+      window.removeEventListener('sessao-expirou', expirou)
+      window.removeEventListener('aba-antiga', antiga)
+    }
+  }, [])
+
+  if (fase === 'carregando') return <div className="tela-cheia"><p>Carregando…</p></div>
+  if (fase === 'offline') return <div className="tela-cheia"><div className="cartao-entrada"><h1>Sem conexão com o servidor</h1><p>Confira se o app está rodando no computador da cozinha e tente de novo.</p><button className="primario" onClick={() => void carregar()}>Tentar de novo</button></div></div>
+  if (fase === 'aba-antiga') return <div className="tela-cheia"><div className="cartao-entrada" role="alert"><h1>Restaurante trocado</h1><p>{ABA_ANTIGA}</p><button className="primario" onClick={() => location.reload()}>Recarregar</button></div></div>
+  if (fase === 'criar') return <CriarConta pronto={() => void carregar()} voltar={() => setFase('entrar')} />
+  if (fase === 'entrar' || !estado || !inicio) return <Entrar pronto={() => void carregar()} criar={() => setFase('criar')} />
+  const conta: Conta = {
+    empresas: inicio.empresas,
+    empresaAtual: inicio.empresaAtual,
+    trocar: async (empresaId) => {
+      const i = await api<Inicio>('POST', '/api/trocar-empresa', { empresaId })
+      try {
+        await aplicar(i)
+      } catch {
+        window.dispatchEvent(new Event('aba-antiga'))
+        return
+      }
+      location.hash = '#/inicio'
+    },
+    mudou: aplicar,
+  }
+  return (
+    <ProvedorEstado key={inicio.empresaAtual.id} inicial={estado} conta={conta}>
+      <Moldura sair={() => { void api('POST', '/api/sair').then(() => { definirEmpresaDaAba(''); setFase('entrar') }) }} />
+    </ProvedorEstado>
+  )
+}
+
+/** As seções que cada perfil vê. A barra de baixo do celular mostra só as quatro principais; o resto fica em Mais. */
+export function useSecoes() {
+  const { e, pode } = useApp()
+  const todas: { id: string; nome: string; icone: NomeIcone; ver: boolean }[] = [
+    { id: 'inicio', nome: 'Início', icone: 'inicio', ver: true },
+    { id: 'pratos', nome: 'Fichas', icone: 'ficha', ver: true },
+    { id: 'ingredientes', nome: 'Ingredientes', icone: 'ingrediente', ver: pode('rt', 'gestor', 'admin') },
+    { id: 'cardapios', nome: 'Cardápios', icone: 'cardapio', ver: pode('rt', 'gestor', 'admin') },
+    { id: 'etiquetas', nome: 'Etiquetas', icone: 'etiqueta', ver: true },
+    { id: 'relatorios', nome: 'Relatórios', icone: 'relatorio', ver: pode('rt', 'gestor', 'admin') },
+    { id: 'historico', nome: 'Histórico', icone: 'historico', ver: true },
+    { id: 'ajustes', nome: 'Ajustes', icone: 'ajustes', ver: pode('admin', 'rt') },
+  ]
+  return { secoes: todas.filter((s) => s.ver), impressao: e.impressoras.length > 0 || pode('admin') }
+}
+
+export const iniciais = (nome: string): string => {
+  const p = nome.trim().split(/\s+/)
+  return ((p[0]?.[0] ?? '') + (p.length > 1 ? p[p.length - 1]![0] : '')).toUpperCase()
+}
+
+function Moldura({ sair }: { sair: () => void }) {
+  const { e, aviso, salvando, conta } = useApp()
+  const rota = useRota()
+  const { secoes } = useSecoes()
+  const [secao] = rota
+  let tela
+  if (secao === 'prato' && rota[1]) tela = <TelaPrato id={rota[1]} passo={rota[2] ?? ''} extra={rota[3]} />
+  else if (secao === 'pratos') tela = <TelaPratos aba={rota[1]} />
+  else if (secao === 'ingredientes') tela = <TelaIngredientes />
+  else if (secao === 'ingrediente' && rota[1]) tela = <TelaIngrediente id={rota[1]} />
+  else if (secao === 'cardapios') tela = <TelaCardapios aba={rota[1]} id={rota[2]} />
+  else if (secao === 'etiquetas') tela = <TelaEtiquetas />
+  else if (secao === 'historico') tela = <TelaHistorico />
+  else if (secao === 'impressao') tela = <TelaImpressao />
+  else if (secao === 'relatorios') tela = <TelaRelatorios aba={rota[1]} />
+  else if (secao === 'ajustes') tela = <TelaAjustes />
+  else if (secao === 'conta') tela = <TelaConta />
+  else if (secao === 'mais') tela = <TelaMais sair={sair} />
+  else tela = <TelaInicio />
+  const pai: Record<string, string> = { prato: 'pratos', ingrediente: 'ingredientes', impressao: 'etiquetas' }
+  const atual = pai[secao ?? ''] ?? secao ?? 'inicio'
+  const naBarra = ['inicio', 'pratos', 'etiquetas']
+  const atualBarra = naBarra.includes(atual) ? atual : 'mais'
+  return (
+    <div className="moldura">
+      <header className="topo">
+        <a className="marca" href="#/inicio">
+          <img src="/somaprato.png" alt="SomaPrato" width="640" height="153" />
+          {conta.empresas.length < 2 && <span className="empresa">{e.empresa.nome}</span>}
+        </a>
+        {conta.empresas.length > 1 && <SeletorRestaurante />}
+        <nav aria-label="Seções">
+          {secoes.map((s) => <a key={s.id} href={`#/${s.id}`} aria-current={atual === s.id ? 'page' : undefined}>{s.nome}</a>)}
+        </nav>
+        <div className="quem">
+          <span className={`salvo${salvando ? ' salvando' : ''}`} role="status">{salvando ? 'Salvando…' : 'Tudo salvo'}</span>
+          <a className="avatar" href="#/mais" title={`${e.usuario.nome}: conta e outras seções`} aria-label={`${e.usuario.nome}: conta e outras seções`}>{iniciais(e.usuario.nome)}</a>
+          <button className="discreto sair" onClick={sair}>Sair</button>
+        </div>
+      </header>
+      {conta.empresaAtual.situacao === 'suspensa' && (
+        <div className="faixa-suspensa" role="status">
+          Restaurante só para consulta. O período de teste acabou ou a assinatura está em aberto. Você ainda pode consultar tudo.
+        </div>
+      )}
+      <main>{tela}</main>
+      <nav className="barra-baixo" aria-label="Seções principais">
+        {[...secoes.filter((s) => naBarra.includes(s.id)), { id: 'mais', nome: 'Mais', icone: 'mais' as const }].map((s) => (
+          <a key={s.id} href={`#/${s.id}`} aria-current={atualBarra === s.id ? 'page' : undefined}>
+            <Icone nome={s.icone} />
+            <span>{s.nome}</span>
+          </a>
+        ))}
+      </nav>
+      {aviso && <div className={`aviso-flutuante ${aviso.tipo}`} role={aviso.tipo === 'erro' ? 'alert' : 'status'}>{aviso.texto}</div>}
+    </div>
+  )
+}
+
+function SeletorRestaurante() {
+  const { conta, avisar } = useApp()
+  const [aberto, setAberto] = useState(false)
+  const caixa = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!aberto) return
+    const fora = (ev: MouseEvent): void => { if (!caixa.current?.contains(ev.target as Node)) setAberto(false) }
+    const tecla = (ev: KeyboardEvent): void => { if (ev.key === 'Escape') setAberto(false) }
+    document.addEventListener('mousedown', fora)
+    document.addEventListener('keydown', tecla)
+    return () => { document.removeEventListener('mousedown', fora); document.removeEventListener('keydown', tecla) }
+  }, [aberto])
+  const escolher = (id: string): void => {
+    setAberto(false)
+    if (id !== conta.empresaAtual.id) void conta.trocar(id).catch((err: Error) => avisar(err.message, 'erro'))
+  }
+  return (
+    <div className="troca-empresa" ref={caixa}>
+      <button className="discreto" aria-haspopup="listbox" aria-expanded={aberto} onClick={() => setAberto(!aberto)}>
+        <span className="nome-empresa">{conta.empresaAtual.nome}</span>
+        <Icone nome="seta" className="icone baixo" />
+      </button>
+      {aberto && (
+        <ul className="lista-troca" role="listbox" aria-label="Restaurantes">
+          {conta.empresas.map((r) => (
+            <li key={r.id} role="option" aria-selected={r.id === conta.empresaAtual.id}>
+              <button className="discreto" disabled={conta.trocando} onClick={() => escolher(r.id)}>
+                <span>{r.nome}</span>
+                {r.id === conta.empresaAtual.id && <span className="atual">Atual</span>}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
+
+function Entrar({ pronto, criar }: { pronto: () => void; criar: () => void }) {
+  const [login, setLogin] = useState('')
+  const [senha, setSenha] = useState('')
+  const [erro, setErro] = useState<string | null>(null)
+  const enviar = async (ev: FormEvent): Promise<void> => {
+    ev.preventDefault()
+    try {
+      await api('POST', '/api/entrar', { login, senha })
+      pronto()
+    } catch (e) {
+      setErro((e as Error).message)
+    }
+  }
+  return (
+    <div className="tela-cheia">
+      <form className="cartao-entrada" onSubmit={(ev) => void enviar(ev)}>
+        <img className="logo" src="/somaprato.png" alt="SomaPrato" width="640" height="153" />
+        <h1>Entrar</h1>
+        <Campo rotulo="E-mail ou usuário">{(id) => <input id={id} value={login} onChange={(ev) => setLogin(ev.target.value)} autoComplete="username" autoFocus required />}</Campo>
+        <Campo rotulo="Senha" erro={erro}>{(id) => <input id={id} type="password" value={senha} onChange={(ev) => setSenha(ev.target.value)} autoComplete="current-password" required />}</Campo>
+        <button className="primario largo" type="submit">Entrar</button>
+        <button className="discreto largo" type="button" onClick={criar}>Criar conta do meu restaurante</button>
+      </form>
+    </div>
+  )
+}
+
+/** Onde fica guardado, por conta, o login que o servidor montou e que a pessoa ainda não viu. */
+export const chaveAvisoLogin = (contaId: string): string => `somaprato:aviso-login:${contaId}`
+
+function CriarConta({ pronto, voltar }: { pronto: () => void; voltar: () => void }) {
+  const [f, setF] = useState({ empresa: '', nome: '', login: '', senha: '', rt: true, exemplos: true })
+  const [erro, setErro] = useState<string | null>(null)
+  const enviar = async (ev: FormEvent): Promise<void> => {
+    ev.preventDefault()
+    try {
+      const r = await api<{ usuario: { id: string; login: string } }>('POST', '/api/cadastro', f)
+      // Sem e-mail, o login vira nome@apelido: guarda para o Início lembrar a pessoa até ela fechar o aviso.
+      if (r.usuario.login !== f.login.trim().toLowerCase()) localStorage.setItem(chaveAvisoLogin(r.usuario.id), r.usuario.login)
+      pronto()
+    } catch (e) {
+      setErro((e as Error).message)
+    }
+  }
+  const muda = (k: keyof typeof f) => (ev: { target: { value: string } }) => setF({ ...f, [k]: ev.target.value })
+  return (
+    <div className="tela-cheia">
+      <form className="cartao-entrada" onSubmit={(ev) => void enviar(ev)}>
+        <img className="logo" src="/somaprato.png" alt="SomaPrato" width="640" height="153" />
+        <h1>Criar conta do meu restaurante</h1>
+        <p>Crie a conta de quem vai administrar o app. Depois você cadastra a equipe em Ajustes.</p>
+        <Campo rotulo="Nome da empresa">{(id) => <input id={id} value={f.empresa} onChange={muda('empresa')} required autoFocus />}</Campo>
+        <Campo rotulo="Seu nome">{(id) => <input id={id} value={f.nome} onChange={muda('nome')} required />}</Campo>
+        <Campo rotulo="E-mail ou usuário para entrar" ajuda="Sem e-mail, seu login vira o nome seguido de @ e o apelido do restaurante, por exemplo maria@casa-verde. Mostramos o login completo depois do cadastro.">{(id) => <input id={id} value={f.login} onChange={muda('login')} required minLength={2} maxLength={120} autoComplete="username" />}</Campo>
+        <Campo rotulo="Senha" ajuda="Pelo menos 6 caracteres." erro={erro}>{(id) => <input id={id} type="password" value={f.senha} onChange={muda('senha')} required minLength={6} autoComplete="new-password" />}</Campo>
+        <label className="marcar"><input type="checkbox" checked={f.rt} onChange={(ev) => setF({ ...f, rt: ev.target.checked })} /> Sou também a nutricionista responsável técnica (RT)</label>
+        <label className="marcar"><input type="checkbox" checked={f.exemplos} onChange={(ev) => setF({ ...f, exemplos: ev.target.checked })} /> Começar com os 3 pratos de exemplo</label>
+        <button className="primario largo" type="submit">Começar</button>
+        <button className="discreto largo" type="button" onClick={voltar}>Já tenho conta</button>
+      </form>
+    </div>
+  )
+}
