@@ -30,7 +30,8 @@ export function Conversa({ prato, fechar }: { prato: Prato; fechar: () => void }
   const [ocupado, setOcupado] = useState<string | null>(null)
   const gravador = useGravador(90)
   const fim = useRef<HTMLDivElement>(null)
-  useEffect(() => fim.current?.scrollIntoView({ block: 'nearest' }), [msgs])
+  // Chaves no corpo: no Chrome novo, scrollIntoView devolve uma Promise, e o React a chamaria como limpeza do efeito.
+  useEffect(() => { void fim.current?.scrollIntoView({ block: 'nearest' }) }, [msgs])
 
   const nomeItem = (id: string | null): string => {
     const i = prato.itens.find((x) => x.id === id)

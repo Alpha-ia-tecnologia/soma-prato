@@ -52,7 +52,7 @@ export function PassoEtiqueta({ prato, reimprimir }: { prato: Prato; reimprimir?
   const [impressaoId, setImpressaoId] = useState<string | null>(null)
   const [origem, setOrigem] = useState<Registro | null>(null)
 
-  useEffect(() => setCampos((c) => ({ ...padrao, lote: c.lote, fabricacao: c.fabricacao, validade: c.validade || padrao.validade, copias: c.copias })), [padrao])
+  useEffect(() => { setCampos((c) => ({ ...padrao, lote: c.lote, fabricacao: c.fabricacao, validade: c.validade || padrao.validade, copias: c.copias })) }, [padrao])
 
   // Reimpressão: abre com os mesmos campos da impressão escolhida no histórico.
   useEffect(() => {

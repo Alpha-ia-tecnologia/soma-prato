@@ -53,7 +53,8 @@ export function TelaAssistente() {
   const mudar = (m: Partial<Respostas>): void => setR((x) => ({ ...x, ...m }))
   const seguir = (m: Partial<Respostas> = {}): void => { mudar(m); setIndice((i) => i + 1) }
 
-  useEffect(() => fim.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), [indice, comecou])
+  // Chaves no corpo: no Chrome novo, scrollIntoView devolve uma Promise, e o React a chamaria como limpeza do efeito.
+  useEffect(() => { void fim.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }) }, [indice, comecou])
   useEffect(() => {
     if (!opcoes.includes('cardapio') || cardapios) return
     api<CardapioDoc[]>('GET', '/api/cardapios').then(setCardapios).catch(() => setCardapios([]))
