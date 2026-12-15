@@ -12,9 +12,12 @@ import '@fontsource/caveat/latin-400.css'
 import '@fontsource/caveat/latin-700.css'
 import './estilo.css'
 import { App } from './App.tsx'
+import { ProtecaoDeErro } from './ProtecaoDeErro.tsx'
 
 createRoot(document.getElementById('raiz')!).render(
   <StrictMode>
-    <App />
+    <ProtecaoDeErro>
+      <App />
+    </ProtecaoDeErro>
   </StrictMode>,
 )
