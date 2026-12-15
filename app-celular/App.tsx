@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { StatusBar } from 'expo-status-bar'
 import React, { useEffect, useRef, useState } from 'react'
-import { ActivityIndicator, BackHandler, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native'
+import { ActivityIndicator, BackHandler, PermissionsAndroid, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native'
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context'
 import { WebView as WebViewOriginal } from 'react-native-webview'
 
@@ -29,6 +29,8 @@ export default function App() {
   const [carregado, setCarregado] = useState(false)
 
   useEffect(() => {
+    // O WebView só consegue usar o microfone se o app já tiver a permissão do Android.
+    if (Platform.OS === 'android') void PermissionsAndroid.requestMultiple([PermissionsAndroid.PERMISSIONS.RECORD_AUDIO, PermissionsAndroid.PERMISSIONS.CAMERA])
     void AsyncStorage.getItem(CHAVE).then((s) => {
       // Quem instalou a versão antiga tem um endereço de rede local guardado: passa a usar o servidor na internet.
       const guardado = s && !REDE_LOCAL.test(s) ? s : PADRAO

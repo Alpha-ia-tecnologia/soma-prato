@@ -146,7 +146,7 @@ export function useGravador(maxSegundos = 300) {
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
       throw new Error('Este navegador não grava aqui. No tablet, o app precisa abrir em https. Grave no celular e envie o arquivo de áudio.')
     }
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true }).catch(() => { throw new Error('O microfone não foi liberado. Permita o microfone para este site e tente de novo.') })
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true }).catch((e: unknown) => { throw new Error(`O microfone não foi liberado. Permita o microfone para este site e tente de novo. (${e instanceof Error ? e.name : 'erro'})`) })
     const tipo = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg'].find((t) => MediaRecorder.isTypeSupported(t))
     const r = new MediaRecorder(stream, tipo ? { mimeType: tipo } : undefined)
     const partes: Blob[] = []
