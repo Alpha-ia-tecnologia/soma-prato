@@ -253,7 +253,6 @@ function Conferencia({ prato, lida, fechar }: { prato: Prato; lida: Lida; fechar
   const atual = useRef(prato)
   atual.current = prato
   const [rs, setRs] = useState<Rascunho[]>(() => lida.leitura.itens.map(rascunhoDe))
-  const [buscando, setBuscando] = useState<string | null>(null)
   const [ocupado, setOcupado] = useState(false)
   const rend = lida.leitura.rendimento
   const rendG = rend ? emGramas(rend.qtd, rend.unidade) : null
@@ -302,55 +301,7 @@ function Conferencia({ prato, lida, fechar }: { prato: Prato; lida: Lida; fechar
       {lida.transcricao && <p className="ouvido"><span className="etiqueta-tipo">O app ouviu:</span> “{lida.transcricao}”</p>}
       {lida.leitura.avisos.length > 0 && <ul className="avisos">{lida.leitura.avisos.map((a) => <li key={a}>{a}</li>)}</ul>}
       {!rs.length && <p className="vazio-curto">Nenhum ingrediente foi encontrado. Tente uma foto mais nítida ou digite os itens na busca.</p>}
-      <ul className="lidos">
-        {rs.map((r) => (
-          <li key={r.chave} className={`lido${r.incluir ? '' : ' fora'}${r.incluir && r.confianca < 0.7 ? ' incerto' : ''}`}>
-            <div className="lido-topo">
-              <label className="marcar">
-                <input type="checkbox" checked={r.incluir} onChange={(ev) => muda(r.chave, { incluir: ev.target.checked })} />
-                <span><span className="lido-nome">{r.nome || 'Sem nome'}</span> <span className="lido-original">“{r.texto}”</span></span>
-              </label>
-              {r.incluir && r.confianca < 0.7 && <span className="selo-estimado">leitura incerta</span>}
-            </div>
-            {r.incluir && (
-              <>
-                <div className="sugestoes" role="group" aria-label={`O que é ${r.nome}`}>
-                  {r.sugestoes.map((s) => (
-                    <button key={`${s.tipo}${s.id}`} className="sugestao" aria-pressed={r.escolha?.id === s.id && r.escolha.tipo === s.tipo} onClick={() => muda(r.chave, { escolha: { tipo: s.tipo, id: s.id, nome: s.nome } })}>
-                      {s.nome}<span>{NOME_TIPO[s.tipo]}</span>
-                    </button>
-                  ))}
-                  {r.escolha && !r.sugestoes.some((s) => s.id === r.escolha!.id) && <button className="sugestao" aria-pressed="true">{r.escolha.nome}<span>escolhido</span></button>}
-                  <button className="discreto pequeno" aria-expanded={buscando === r.chave} onClick={() => setBuscando(buscando === r.chave ? null : r.chave)}>{r.sugestoes.length ? 'Outro' : 'Procurar'}</button>
-                </div>
-                {!r.escolha && <p className="falta-texto lido-falta">{r.sugestoes.length ? 'Escolha qual é.' : 'Nada parecido na base. Procure com outro nome.'}</p>}
-                {buscando === r.chave && (
-                  <Buscador excluirPrato={prato.id} placeholder={`Procurar "${r.nome}"`} escolher={(esc) => {
-                    const nome = (esc.tipo === 'ingrediente' ? ctx.ingredientes.get(esc.id)?.nome : ctx.pratos.get(esc.id)?.nome) ?? r.nome
-                    muda(r.chave, { escolha: { ...esc, nome } })
-                    setBuscando(null)
-                  }} />
-                )}
-                <div className="item-campos">
-                  <Numero valor={r.qtd} mudar={(v) => muda(r.chave, { qtd: v, medida: null })} rotulo={`Quantidade de ${r.nome}`} falta={r.qtd === null} largura="6.5rem" />
-                  <select value={r.unidade} aria-label="Unidade" onChange={(ev) => muda(r.chave, { unidade: ev.target.value as Unidade, unidadeDesconhecida: null })} className={r.unidadeDesconhecida ? 'falta' : ''}>
-                    {UNIDADES.map((u) => <option key={u}>{u}</option>)}
-                  </select>
-                  <Segmentos rotulo={`${r.nome} foi pesado`} valor={r.estado} opcoes={[['cru', 'cru'], ['pronto', 'pronto']]} mudar={(v) => muda(r.chave, { estado: v })} />
-                </div>
-                {r.medida && <p className="ajuda">{r.medida} = {fmt(r.qtd, 1)} ml{r.estimada ? '. Medida estimada: confira o volume da sua.' : ', pela tabela de medidas da ANVISA.'}</p>}
-                {r.unidadeDesconhecida && <p className="falta-texto lido-falta">"{r.unidadeDesconhecida}" não é uma medida que o app conhece. Escolha a unidade e a quantidade.</p>}
-                {r.preco && (
-                  <label className="marcar">
-                    <input type="checkbox" checked={r.usarPreco} onChange={(ev) => muda(r.chave, { usarPreco: ev.target.checked })} />
-                    Registrar o preço: {r.preco.valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })} por {fmt(r.preco.qtd, 3)} {r.preco.unidade}
-                  </label>
-                )}
-              </>
-            )}
-          </li>
-        ))}
-      </ul>
+      <ListaConferencia rs={rs} muda={muda} excluirPrato={prato.id} />
       {(rendG || nomeLido) && (
         <div className="lido-prato">
           {rendG && rend && <label className="marcar"><input type="checkbox" checked={usarRend} onChange={(ev) => setUsarRend(ev.target.checked)} /> Usar o rendimento lido, {fmt(rend.qtd, 3)} {rend.unidade}, como {prato.estado === 'liquido' ? 'volume' : 'peso'} da receita pronta{prato.pesoFinal ? ` (hoje: ${fmt(prato.pesoFinal)} ${prato.estado === 'liquido' ? 'ml' : 'g'})` : ''}</label>}
@@ -365,5 +316,62 @@ function Conferencia({ prato, lida, fechar }: { prato: Prato; lida: Lida; fechar
         {semEscolha > 0 && <span className="falta-texto">{semEscolha} sem ingrediente escolhido {semEscolha === 1 ? 'fica' : 'ficam'} de fora.</span>}
       </div>
     </div>
+  )
+}
+
+/** A lista de itens lidos para conferir: o que é cada um, quantidade, unidade, cru ou pronto e o preço lido. */
+export function ListaConferencia({ rs, muda, excluirPrato }: { rs: Rascunho[]; muda: (chave: string, m: Partial<Rascunho>) => void; excluirPrato: string }) {
+  const { ctx } = useApp()
+  const [buscando, setBuscando] = useState<string | null>(null)
+  return (
+    <ul className="lidos">
+      {rs.map((r) => (
+        <li key={r.chave} className={`lido${r.incluir ? '' : ' fora'}${r.incluir && r.confianca < 0.7 ? ' incerto' : ''}`}>
+          <div className="lido-topo">
+            <label className="marcar">
+              <input type="checkbox" checked={r.incluir} onChange={(ev) => muda(r.chave, { incluir: ev.target.checked })} />
+              <span><span className="lido-nome">{r.nome || 'Sem nome'}</span> <span className="lido-original">“{r.texto}”</span></span>
+            </label>
+            {r.incluir && r.confianca < 0.7 && <span className="selo-estimado">leitura incerta</span>}
+          </div>
+          {r.incluir && (
+            <>
+              <div className="sugestoes" role="group" aria-label={`O que é ${r.nome}`}>
+                {r.sugestoes.map((s) => (
+                  <button key={`${s.tipo}${s.id}`} className="sugestao" aria-pressed={r.escolha?.id === s.id && r.escolha.tipo === s.tipo} onClick={() => muda(r.chave, { escolha: { tipo: s.tipo, id: s.id, nome: s.nome } })}>
+                    {s.nome}<span>{NOME_TIPO[s.tipo]}</span>
+                  </button>
+                ))}
+                {r.escolha && !r.sugestoes.some((s) => s.id === r.escolha!.id) && <button className="sugestao" aria-pressed="true">{r.escolha.nome}<span>escolhido</span></button>}
+                <button className="discreto pequeno" aria-expanded={buscando === r.chave} onClick={() => setBuscando(buscando === r.chave ? null : r.chave)}>{r.sugestoes.length ? 'Outro' : 'Procurar'}</button>
+              </div>
+              {!r.escolha && <p className="falta-texto lido-falta">{r.sugestoes.length ? 'Escolha qual é.' : 'Nada parecido na base. Procure com outro nome.'}</p>}
+              {buscando === r.chave && (
+                <Buscador excluirPrato={excluirPrato} placeholder={`Procurar "${r.nome}"`} escolher={(esc) => {
+                  const nome = (esc.tipo === 'ingrediente' ? ctx.ingredientes.get(esc.id)?.nome : ctx.pratos.get(esc.id)?.nome) ?? r.nome
+                  muda(r.chave, { escolha: { ...esc, nome } })
+                  setBuscando(null)
+                }} />
+              )}
+              <div className="item-campos">
+                <Numero valor={r.qtd} mudar={(v) => muda(r.chave, { qtd: v, medida: null })} rotulo={`Quantidade de ${r.nome}`} falta={r.qtd === null} largura="6.5rem" />
+                <select value={r.unidade} aria-label="Unidade" onChange={(ev) => muda(r.chave, { unidade: ev.target.value as Unidade, unidadeDesconhecida: null })} className={r.unidadeDesconhecida ? 'falta' : ''}>
+                  {UNIDADES.map((u) => <option key={u}>{u}</option>)}
+                </select>
+                <Segmentos rotulo={`${r.nome} foi pesado`} valor={r.estado} opcoes={[['cru', 'cru'], ['pronto', 'pronto']]} mudar={(v) => muda(r.chave, { estado: v })} />
+              </div>
+              {r.medida && <p className="ajuda">{r.medida} = {fmt(r.qtd, 1)} ml{r.estimada ? '. Medida estimada: confira o volume da sua.' : ', pela tabela de medidas da ANVISA.'}</p>}
+              {r.unidadeDesconhecida && <p className="falta-texto lido-falta">"{r.unidadeDesconhecida}" não é uma medida que o app conhece. Escolha a unidade e a quantidade.</p>}
+              {r.preco && (
+                <label className="marcar">
+                  <input type="checkbox" checked={r.usarPreco} onChange={(ev) => muda(r.chave, { usarPreco: ev.target.checked })} />
+                  Registrar o preço: {r.preco.valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })} por {fmt(r.preco.qtd, 3)} {r.preco.unidade}
+                </label>
+              )}
+            </>
+          )}
+        </li>
+      ))}
+    </ul>
   )
 }

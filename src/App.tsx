@@ -3,6 +3,7 @@ import { ABA_ANTIGA, api, definirEmpresaDaAba } from './api.ts'
 import { ProvedorEstado, useApp, type Conta, type EstadoServidor, type Inicio } from './estado.tsx'
 import { Campo } from './ui.tsx'
 import { TelaPratos } from './telas/Pratos.tsx'
+import { TelaAssistente } from './telas/Assistente.tsx'
 import { TelaPrato } from './telas/Prato.tsx'
 import { TelaIngredientes, TelaIngrediente } from './telas/Ingredientes.tsx'
 import { TelaHistorico } from './telas/Historico.tsx'
@@ -120,7 +121,8 @@ function Moldura({ sair }: { sair: () => void }) {
   const { secoes } = useSecoes()
   const [secao] = rota
   let tela
-  if (secao === 'prato' && rota[1]) tela = <TelaPrato id={rota[1]} passo={rota[2] ?? ''} extra={rota[3]} />
+  if (secao === 'nova') tela = <TelaAssistente />
+  else if (secao === 'prato' && rota[1]) tela = <TelaPrato id={rota[1]} passo={rota[2] ?? ''} extra={rota[3]} />
   else if (secao === 'pratos') tela = <TelaPratos aba={rota[1]} />
   else if (secao === 'ingredientes') tela = <TelaIngredientes />
   else if (secao === 'ingrediente' && rota[1]) tela = <TelaIngrediente id={rota[1]} />

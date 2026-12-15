@@ -6,7 +6,7 @@ import { useApp, type Doc } from '../../estado.tsx'
 const semAcento = (s: string): string => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 const casa = (nome: string, q: string): boolean => semAcento(q).split(/[\s,]+/).filter(Boolean).every((p) => semAcento(nome).includes(p))
 
-export type Escolha = { tipo: 'ingrediente' | 'preparo'; id: string }
+export type Escolha = { tipo: 'ingrediente' | 'preparo'; id: string; nome?: string }
 type Opcao = { chave: string; nome: string; detalhe: string; escolher: () => Promise<Escolha | null> }
 
 /**
@@ -53,7 +53,7 @@ export function Buscador({ escolher, excluirPrato, placeholder = 'Buscar ingredi
     setOcupado(true)
     try {
       const r = await o.escolher()
-      if (r) { escolher(r); setQ(''); setAtivo(0) }
+      if (r) { escolher({ ...r, nome: o.nome }); setQ(''); setAtivo(0) }
     } catch (e) {
       avisar((e as Error).message, 'erro')
     } finally {

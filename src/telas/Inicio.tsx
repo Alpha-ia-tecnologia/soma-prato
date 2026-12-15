@@ -1,6 +1,5 @@
 import { useState } from 'react'
-import { PRATO_PRONTO } from '../../shared/norma.ts'
-import { novoPrato, type Prato } from '../../shared/tipos.ts'
+import type { Prato } from '../../shared/tipos.ts'
 import { chaveAvisoLogin, iniciais, ir, useSecoes } from '../App.tsx'
 import { useApp } from '../estado.tsx'
 import { Icone, type NomeIcone } from '../icones.tsx'
@@ -48,7 +47,7 @@ function Barras({ valores }: { valores: number[] }) {
 }
 
 export function TelaInicio() {
-  const { e, info, pode, salvarPrato } = useApp()
+  const { e, info, pode } = useApp()
   const pratos = e.pratos.filter((d) => !d.dados.arquivado && d.dados.tipo === 'prato')
   const conta = (s: string): number => pratos.filter((d) => info(d.dados.id)?.situacao === s).length
   const aprovados = conta('imprimir')
@@ -61,11 +60,7 @@ export function TelaInicio() {
   const [loginGuardado, setLoginGuardado] = useState(() => localStorage.getItem(chave))
   const fecharAviso = (): void => { localStorage.removeItem(chave); setLoginGuardado(null) }
 
-  const criar = (): void => {
-    const p = novoPrato(crypto.randomUUID(), 'Novo prato', PRATO_PRONTO, 'prato')
-    salvarPrato(p)
-    ir('prato', p.id)
-  }
+  const criar = (): void => ir('nova')
   const partes = [`${aprovados} ${aprovados === 1 ? 'aprovada' : 'aprovadas'}`, `${esperando} esperando o RT`, `${completar} para completar`]
 
   return (

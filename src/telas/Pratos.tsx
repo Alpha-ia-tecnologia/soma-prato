@@ -39,6 +39,7 @@ export function TelaPratos({ aba }: { aba?: string }) {
   const lista = e.pratos.map((d) => d.dados).filter((p) => !p.arquivado && (p.tipo === 'preparo') === preparos && semAcento(p.nome).includes(semAcento(busca)))
 
   const criar = (): void => {
+    if (!preparos) return ir('nova')
     const p = novoPrato(crypto.randomUUID(), preparos ? 'Nova preparação' : 'Novo prato', PRATO_PRONTO, preparos ? 'preparo' : 'prato')
     salvarPrato(p)
     ir('prato', p.id)
