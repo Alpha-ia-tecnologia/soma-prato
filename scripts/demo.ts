@@ -37,7 +37,9 @@ const pastaArquivos = resolve(raiz, process.env.ARQUIVOS ?? 'dados-demo/arquivos
 const real = (p: string): string => (existsSync(p) ? realpathSync(p) : p)
 const proibida = real(resolve(raiz, 'dados'))
 const alvo = real(pastaArquivos)
-if (alvo === proibida || alvo.startsWith(proibida + sep) || proibida.startsWith(alvo + sep)) throw new Error(`Recusado: ${alvo} aponta para os dados reais.`)
+// Com --confirmo-remoto (servidor), as fotos vão para o volume: a semeadura só mexe na subpasta do restaurante demo.
+const remoto = process.argv.includes('--confirmo-remoto')
+if (!remoto && (alvo === proibida || alvo.startsWith(proibida + sep) || proibida.startsWith(alvo + sep))) throw new Error(`Recusado: ${alvo} aponta para os dados reais.`)
 
 const pool = abrirPool(url, 4)
 await criarEsquemaPlataforma(pool)
