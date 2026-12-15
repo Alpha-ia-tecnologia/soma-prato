@@ -4,7 +4,7 @@ import { MODELOS_PADRAO, montarEtiqueta, dadosDoRotulo } from '../../shared/rotu
 import type { Prato } from '../../shared/tipos.ts'
 import { useApp } from '../estado.tsx'
 import { brl, DesenhoSvg, pct } from '../ui.tsx'
-import { Icone } from '../icones.tsx'
+import { SecaoAbreFecha } from '../secao.tsx'
 import { GuiaFicha, type Secao } from './prato/Guia.tsx'
 import { agruparFaltas } from './prato/Perguntas.tsx'
 import { contarPerguntas } from './Pratos.tsx'
@@ -94,21 +94,9 @@ export function TelaPrato({ id, passo, extra }: { id: string; passo: string; ext
         <GuiaFicha key={prato.id} prato={prato} abrir={abrir} />
         {comLateral && <Lateral prato={prato} />}
         <div className="secoes-ficha">
-          {secoes.filter((s) => s.visivel).map((s) => {
-            const aberta = abertas.has(s.id)
-            return (
-              <section key={s.id} id={`secao-${s.id}`} className={`secao-ficha${aberta ? ' aberta' : ''}`}>
-                <h2>
-                  <button className="secao-cabeca" aria-expanded={aberta} aria-controls={`corpo-${s.id}`} onClick={() => alternar(s.id)}>
-                    <span className="secao-nome">{s.nome}</span>
-                    <span className="secao-resumo">{s.resumo}</span>
-                    <Icone nome="seta" className="secao-seta" />
-                  </button>
-                </h2>
-                {aberta && <div className="secao-corpo" id={`corpo-${s.id}`}>{s.conteudo()}</div>}
-              </section>
-            )
-          })}
+          {secoes.filter((s) => s.visivel).map((s) => (
+            <SecaoAbreFecha key={s.id} id={s.id} nome={s.nome} resumo={s.resumo} aberta={abertas.has(s.id)} alternar={() => alternar(s.id)}>{s.conteudo}</SecaoAbreFecha>
+          ))}
         </div>
       </div>
     </div>

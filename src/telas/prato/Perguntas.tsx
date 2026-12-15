@@ -59,7 +59,7 @@ export function PerguntaPrato({ prato, f, editar }: { prato: Prato; f: FaltaPrat
 
 const UNIDADES_PRECO: Unidade[] = [...UNIDADES]
 
-export function PerguntaIngrediente({ ing, faltas, editar }: { ing: Ingrediente; faltas: Falta[]; editar: boolean }) {
+export function PerguntaIngrediente({ ing, faltas, editar, naPropriaPagina }: { ing: Ingrediente; faltas: Falta[]; editar: boolean; naPropriaPagina?: { corrigir: () => void } }) {
   const { salvarIngrediente, e } = useApp()
   const muda = (f: (x: Ingrediente) => void): void => {
     const novo = structuredClone(ing)
@@ -73,7 +73,7 @@ export function PerguntaIngrediente({ ing, faltas, editar }: { ing: Ingrediente;
   const fonte = `Informado por ${e.usuario.nome}`
   return (
     <div className="pergunta">
-      <p className="titulo-pergunta"><a href={`#/ingrediente/${ing.id}`}>{ing.nome}</a></p>
+      {!naPropriaPagina && <p className="titulo-pergunta"><a href={`#/ingrediente/${ing.id}`}>{ing.nome}</a></p>}
       {nutrientes.length > 0 && (
         <div className="sub">
           <p>Quanto tem em 100 {ing.base === '100ml' ? 'ml' : 'g'}{ing.estado === 'pronto' ? ' (pronto)' : ''}? Veja no rótulo do fornecedor. Se não tiver, escreva 0.</p>
@@ -110,7 +110,7 @@ export function PerguntaIngrediente({ ing, faltas, editar }: { ing: Ingrediente;
           {editar && (
             <span className="botoes">
               <button className="primario" onClick={() => muda((x) => { x.conferido = true })}>Está certo</button>
-              <a className="botao" href={`#/ingrediente/${ing.id}`}>Corrigir</a>
+              {naPropriaPagina ? <button onClick={naPropriaPagina.corrigir}>Corrigir</button> : <a className="botao" href={`#/ingrediente/${ing.id}`}>Corrigir</a>}
             </span>
           )}
         </div>

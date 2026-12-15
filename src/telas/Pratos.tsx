@@ -77,7 +77,7 @@ export function TelaPratos({ aba }: { aba?: string }) {
         <div className="filtros" role="group" aria-label="Mostrar">
           <button aria-pressed={filtro === 'todas'} onClick={() => setFiltro('todas')}>Todas <span className="conta">{lista.length}</span></button>
           {GRUPOS.map((g) => (
-            <button key={g.id} aria-pressed={filtro === g.id} onClick={() => setFiltro(g.id)}>{g.filtro} <span className="conta">{conta(g.id)}</span></button>
+            <button key={g.id} aria-pressed={filtro === g.id} onClick={(ev) => { setFiltro(g.id); ev.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' }) }}>{g.filtro} <span className="conta">{conta(g.id)}</span></button>
           ))}
         </div>
       )}
