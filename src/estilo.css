@@ -995,6 +995,8 @@ button.link { white-space: normal; overflow-wrap: anywhere; height: auto; backgr
   .topo { display: none; }
   .moldura { padding-left: 15rem; }
   main { padding: 2rem 2.5rem 4rem; }
+  /* O conteúdo começa junto do menu, em vez de flutuar no meio da tela. */
+  .pagina { margin: 0; }
   .aviso-flutuante { left: calc(50% + 7.5rem); }
 
   .menu-lateral {
