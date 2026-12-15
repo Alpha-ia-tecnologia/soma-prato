@@ -1,0 +1,245 @@
+/* Telas do app em movimento e a etiqueta saindo na cozinha. As telas seguem o app de verdade: mesmo menu, mesmas cores. */
+
+/* ---------- Telas do app ---------- */
+.ap-telas { padding-block: var(--respiro); background: var(--branco); }
+.ap-telas-texto { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 26em); gap: 1em 4em; align-items: end; margin-bottom: 1.8em; }
+.ap-telas-texto h2 { max-width: 14ch; }
+.ap-telas-texto p { color: #46625c; }
+
+.ap-abas-telas { display: flex; gap: 0.5em; margin-bottom: 1.1em; }
+.apresentacao .ap-abas-telas button {
+  position: relative; flex: 1 1 0; justify-content: flex-start; gap: 0.6em; min-height: 3.1rem; padding: 0.6em 0.9em 0.75em;
+  border: 1px solid var(--linha-ap); border-radius: 0.9rem; background: var(--branco); color: var(--verde);
+  font: 700 clamp(0.82rem, 0.95vw, 0.98rem)/1.25 var(--titulo); white-space: normal; text-align: left;
+}
+.apresentacao .ap-abas-telas button:hover { background: var(--menta-suave); }
+.apresentacao .ap-abas-telas button[aria-selected='true'] { background: var(--verde); border-color: var(--verde); color: var(--branco); }
+.ap-aba-numero { display: inline-grid; place-items: center; flex: none; width: 1.6em; height: 1.6em; border-radius: 50%; background: var(--menta); color: var(--verde); font-size: 0.85em; font-variant-numeric: tabular-nums; }
+.ap-abas-telas button[aria-selected='true'] .ap-aba-numero { background: var(--laranja); color: var(--branco); }
+.ap-aba-barra { position: absolute; left: 0.9em; right: 0.9em; bottom: 0.35em; height: 2px; border-radius: 2px; background: rgb(127 160 150 / 25%); overflow: hidden; }
+.ap-aba-barra > span { display: block; height: 100%; background: currentColor; transform-origin: left; transition: transform 700ms linear; }
+.apresentacao .ap-abas-telas .ap-pausar { flex: none; width: 3.1rem; justify-content: center; padding: 0; }
+.ap-pausar svg { width: 1.1rem; height: 1.1rem; }
+
+/* A janela tem tamanho fixo: trocar de tela não empurra a página. */
+.ap-janela {
+  display: grid; grid-template-columns: 12.5em minmax(0, 1fr); height: 25.5em; overflow: hidden;
+  font-size: clamp(0.8rem, 1.06vw, 1.1rem); line-height: 1.45; color: var(--tinta);
+  background: var(--branco); border-radius: 1.1rem; box-shadow: 0 0 0 1px var(--linha-ap), 0 2.2em 4em -1.6em rgb(13 66 50 / 28%);
+}
+.ap-janela-menu { display: flex; flex-direction: column; gap: 0.15em; padding: 1.4em 0.8em; border-right: 1px solid var(--borda); }
+.ap-janela-menu img { width: auto; height: 1.45em; margin: 0 0.6em 1.5em; align-self: flex-start; }
+.ap-janela-menu > span { display: flex; align-items: center; gap: 0.7em; padding: 0.6em 0.75em; border-radius: 0.75em; color: var(--suave); font: 600 1em/1.2 var(--titulo); transition: background-color 300ms, color 300ms; }
+.ap-janela-menu > span.ap-ativo { background: var(--menta); color: var(--verde); font-weight: 700; }
+.ap-janela-menu .icone { width: 1.15em; height: 1.15em; }
+.ap-janela-corpo { position: relative; min-width: 0; padding: 1.5em 2em; overflow: hidden; }
+.ap-janela .ap-janela-titulo { margin: 0 0 0.9em; font: 800 1.55em/1.2 var(--titulo); color: var(--verde); letter-spacing: -0.02em; }
+.ap-legenda-telas { margin-top: 0.9em; text-align: center; color: #47655e; font-size: 0.84em; }
+
+.ap-num { font-variant-numeric: tabular-nums; text-align: right; }
+.ap-botao-app { display: inline-flex; align-items: center; justify-content: center; padding: 0.6em 1.15em; border-radius: 0.8em; background: #b9cbc5; color: var(--branco); font: 700 0.95em/1.2 var(--titulo); transition: background-color 300ms, transform 160ms; }
+.ap-botao-app.ap-pronto { background: var(--verde); }
+.ap-botao-app.ap-apertado { background: var(--verde-escuro); transform: scale(0.95); }
+.ap-pilula { padding: 0.15em 0.7em; border-radius: 99em; background: var(--pessego); color: var(--falta); font: 700 0.8em/1.5 var(--titulo); white-space: nowrap; transition: background-color 300ms, color 300ms, opacity 300ms; }
+.ap-pilula.ap-verde { background: var(--menta); color: var(--ok); }
+.ap-fora { opacity: 0; }
+
+/* 1. A IA lê a receita */
+.ap-cena-receita { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr); gap: 2.2em; align-items: start; }
+.ap-foto-receita { position: relative; overflow: hidden; padding: 1.2em 1.4em; border-radius: 0.5em; background: #fffbef; border: 1px solid var(--borda); transform: rotate(-2deg); box-shadow: 0 0.7em 1.6em -0.8em rgb(70 43 16 / 35%); }
+.ap-papel-receita { display: flex; flex-direction: column; font-style: italic; line-height: 2; color: #5b4b3a; background: repeating-linear-gradient(transparent 0 1.95em, #eadfca 1.95em 2em); }
+.ap-papel-receita b { font-style: normal; font-family: var(--titulo); color: #3e3226; }
+.ap-varredura { position: absolute; left: 0; right: 0; top: -3em; height: 3em; border-bottom: 2px solid var(--agua); background: linear-gradient(transparent, rgb(0 151 124 / 16%)); opacity: 0; }
+.ap-janela .ap-lidos-titulo { margin: 0 0 0.5em; font: 700 1em/1.3 var(--titulo); color: var(--verde); }
+.ap-lidos ul { list-style: none; margin: 0 0 1.1em; padding: 0; }
+.ap-lidos li { display: grid; grid-template-columns: 1.35em minmax(0, 1fr) auto; gap: 0.7em; align-items: center; padding: 0.42em 0; border-bottom: 1px solid var(--borda); opacity: 0; transform: translateY(0.4em); transition: opacity 350ms, transform 450ms cubic-bezier(0.16, 1, 0.3, 1); }
+.ap-lidos li.ap-dentro { opacity: 1; transform: none; }
+.ap-marca-item { display: grid; place-items: center; width: 1.35em; height: 1.35em; border-radius: 0.35em; border: 1.5px solid var(--borda-campo); transition: background-color 250ms, border-color 250ms; }
+.ap-marca-item svg { width: 0.95em; height: 0.95em; fill: none; stroke: var(--branco); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.ap-marca-item path { stroke-dasharray: 22; stroke-dashoffset: 22; transition: stroke-dashoffset 350ms 100ms; }
+.ap-marca-item.ap-ok { background: var(--verde); border-color: var(--verde); }
+.ap-marca-item.ap-ok path { stroke-dashoffset: 0; }
+
+/* 2. O app pergunta */
+.ap-cena-perguntas { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 1.6em; align-items: start; }
+.ap-guia { padding: 1.2em 1.3em; border-radius: 1em; background: var(--creme); border: 1px solid var(--borda); }
+.ap-guia-cabeca { display: flex; align-items: center; justify-content: space-between; gap: 1em; font-family: var(--titulo); color: var(--verde); font-size: 1.05em; }
+.ap-pergunta { min-height: 8.6em; margin: 1em 0 0.6em; }
+.ap-janela .ap-pergunta > p { margin: 0 0 0.75em; font-weight: 600; }
+.ap-segmentos { display: inline-flex; gap: 0.2em; padding: 0.22em; border-radius: 0.85em; background: var(--menta-suave); border: 1px solid var(--borda); }
+.ap-segmentos > span { padding: 0.45em 1em; border-radius: 0.65em; font: 600 0.95em/1.2 var(--titulo); color: var(--verde); transition: background-color 250ms, color 250ms; }
+.ap-segmentos > .ap-escolhido { background: var(--verde); color: var(--branco); }
+.ap-janela .ap-respondida { margin: 0.7em 0 0; color: var(--ok); font-weight: 700; }
+.ap-campo-app { display: inline-flex; align-items: center; gap: 0.15em; min-width: 8em; padding: 0.55em 0.8em; border-radius: 0.75em; border: 1px solid var(--borda-campo); background: var(--branco); color: var(--suave); }
+.ap-digitado { color: var(--tinta); font-weight: 600; font-variant-numeric: tabular-nums; }
+.ap-cursor { width: 1.5px; height: 1.1em; margin-right: auto; background: var(--tinta); }
+.ap-concluida p { color: var(--verde); }
+.ap-guia-botoes { display: flex; justify-content: space-between; padding-top: 0.7em; border-top: 1px solid var(--borda); font: 600 0.88em/1.2 var(--titulo); color: var(--suave); }
+.ap-guia-botoes .ap-forte { color: var(--verde); font-weight: 800; }
+.ap-secoes-app { display: flex; flex-direction: column; gap: 0.5em; }
+.ap-secoes-app > span { display: flex; align-items: center; justify-content: space-between; padding: 0.8em 1em; border-radius: 0.8em; border: 1px solid var(--borda); font: 700 1em/1.2 var(--titulo); color: var(--verde); }
+.ap-secoes-app .icone { width: 1em; height: 1em; color: var(--suave); }
+
+/* 3. A RT aprova */
+.ap-cena-tabela { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 0.9fr); gap: 2.2em; align-items: start; }
+.ap-anvisa { width: 100%; border-collapse: collapse; border: 2px solid #161b18; font: 0.92em/1.3 Arimo, Arial, sans-serif; color: #161b18; font-variant-numeric: tabular-nums; }
+.ap-anvisa th { padding: 0.45em; font-weight: 700; border-bottom: 1px solid #161b18; }
+.ap-anvisa td { padding: 0.35em 0.5em; border-bottom: 1px solid #8a8a8a; }
+.ap-anvisa td:not(:first-child) { text-align: right; width: 4.5em; }
+.ap-anvisa .ap-cabeca-colunas td { border-bottom: 3px solid #161b18; font-weight: 700; }
+.ap-anvisa tbody tr td { transition: color 300ms, background-color 300ms; color: transparent; }
+.ap-anvisa tbody tr td:first-child { color: #161b18; }
+.ap-anvisa tbody tr.ap-dentro td { color: #161b18; }
+.ap-anvisa tbody tr:not(.ap-dentro) td:not(:first-child) { background: linear-gradient(90deg, #eef2f0, #f8faf9); }
+.ap-aprovacao { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 1.1em; padding-top: 0.3em; }
+.ap-aprovacao p { margin: 0; color: var(--suave); }
+.ap-carimbo {
+  display: inline-flex; flex-direction: column; align-items: center; margin-top: 0.4em; padding: 0.35em 1.1em 0.4em; border: 3px solid var(--ok); border-radius: 0.6em;
+  color: var(--ok); font: 800 1.5em/1.1 var(--titulo); letter-spacing: -0.01em; opacity: 0; transform: rotate(-7deg) scale(1.7);
+  transition: opacity 200ms, transform 450ms cubic-bezier(0.2, 1.5, 0.45, 1);
+}
+.ap-carimbo small { font-size: 0.5em; font-weight: 700; }
+.ap-carimbo.ap-dentro { opacity: 1; transform: rotate(-7deg) scale(1); }
+
+/* 4. O preço sai */
+.ap-cena-preco { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 2em; align-items: start; }
+.ap-barras { list-style: none; margin: 0; padding: 0; }
+.ap-barras li { display: grid; grid-template-columns: 8.5em minmax(0, 1fr) 4.8em; gap: 0.8em; align-items: center; padding: 0.48em 0; border-bottom: 1px solid var(--borda); }
+.ap-trilho { height: 0.65em; border-radius: 99em; background: var(--menta-suave); overflow: hidden; }
+.ap-trilho > span { display: block; height: 100%; border-radius: inherit; background: var(--agua); transform-origin: left; transition: transform 650ms cubic-bezier(0.16, 1, 0.3, 1); }
+.ap-conta-preco { display: flex; flex-direction: column; gap: 0.75em; padding: 1.2em 1.3em; border-radius: 1em; background: var(--creme); border: 1px solid var(--borda); }
+.ap-conta-preco > span { display: flex; align-items: baseline; justify-content: space-between; gap: 1em; color: var(--suave); }
+.ap-conta-preco b { color: var(--verde); font-family: var(--titulo); font-variant-numeric: tabular-nums; }
+.ap-conta-preco .ap-preco-grande { flex-direction: column; gap: 0.1em; padding-top: 0.7em; border-top: 1px solid var(--borda); }
+.ap-preco-grande b { font-size: 2.2em; font-weight: 800; letter-spacing: -0.03em; color: var(--destaque); }
+.ap-conta-preco .ap-pilula { align-self: flex-start; }
+
+/* 5. O cardápio monta */
+.ap-cena-cardapio { display: flex; flex-direction: column; align-items: center; gap: 1em; }
+.ap-formatos { display: flex; gap: 0.3em; padding: 0.22em; border-radius: 0.85em; background: var(--menta-suave); border: 1px solid var(--borda); }
+.ap-formatos > span { padding: 0.4em 0.95em; border-radius: 0.65em; font: 600 0.9em/1.2 var(--titulo); color: var(--verde); transition: background-color 300ms, color 300ms; }
+.ap-formatos > .ap-escolhido { background: var(--verde); color: var(--branco); }
+.ap-folha-cardapio {
+  display: flex; flex-direction: column; gap: 0.45em; overflow: hidden; padding: 1em 1.1em; border-radius: 0.35em;
+  background: #faf6ea; color: #2c2418; box-shadow: 0 1px 2px rgb(60 50 20 / 20%), 0 0.6em 1.6em rgb(60 50 20 / 14%);
+  transition: width 650ms cubic-bezier(0.65, 0, 0.35, 1), height 650ms cubic-bezier(0.65, 0, 0.35, 1);
+}
+.ap-folha-cardapio.ap-a4 { width: 11.5em; height: 16.3em; }
+.ap-folha-cardapio.ap-tv { width: 24em; height: 13.5em; background: #20302b; color: #f3ecd9; }
+.ap-folha-cardapio.ap-insta { width: 15.5em; height: 15.5em; }
+.ap-cardapio-nome { font: 800 1.2em/1.1 var(--titulo); text-align: center; color: #9a5a1c; }
+.ap-tv .ap-cardapio-nome { color: #f0b27a; }
+.ap-folha-cardapio img { flex: 1; min-height: 0; width: 100%; object-fit: cover; object-position: 70% 45%; border-radius: 0.3em; }
+.ap-cardapio-linha { display: flex; align-items: baseline; gap: 0.4em; font-size: 0.85em; }
+.ap-cardapio-linha i { flex: 1; border-bottom: 1.5px dotted currentColor; opacity: 0.45; }
+.ap-cardapio-linha b { font-family: var(--titulo); }
+.ap-cardapio-linha b:last-child { white-space: nowrap; }
+.ap-cardapio-detalhe { margin-top: -0.4em; font-size: 0.72em; opacity: 0.75; }
+.ap-apagada { opacity: 0.45; }
+.ap-aviso-app { position: absolute; right: 2em; top: 1.5em; padding: 0.6em 1.1em; border-radius: 0.8em; background: var(--verde); color: var(--branco); font: 600 0.9em/1.2 var(--titulo); white-space: nowrap; opacity: 0; transform: translateY(-0.6em); transition: opacity 300ms, transform 450ms cubic-bezier(0.16, 1, 0.3, 1); }
+.ap-aviso-app.ap-dentro { opacity: 1; transform: none; }
+
+/* ---------- Na cozinha ---------- */
+.ap-cozinha { padding-block: var(--respiro); background: var(--bancada); overflow: hidden; }
+.ap-cozinha .ap-limite { display: grid; grid-template-columns: minmax(0, 0.85fr) minmax(0, 1fr); gap: 6%; align-items: center; }
+.ap-cozinha-texto h2 { max-width: 13ch; }
+.ap-cozinha-texto p { margin-top: 1em; max-width: 38ch; color: #46625c; }
+.ap-bancada-cozinha { display: flex; align-items: flex-start; justify-content: center; gap: 3.5em; font-size: clamp(0.74rem, 0.95vw, 0.98rem); line-height: 1.4; color: var(--tinta); }
+.ap-celular { flex: none; width: 15.5em; height: 31em; padding: 0.55em; border-radius: 2.3em; background: #17211e; box-shadow: 0 1.8em 3em -1.4em rgb(51 38 26 / 45%); transform: rotate(-3deg); }
+.ap-celular-tela { height: 100%; overflow: hidden; padding: 2em 1.1em 1em; border-radius: 1.8em; background: var(--branco); }
+.ap-celular-titulo { display: block; margin-bottom: 0.8em; font: 800 1.2em/1.2 var(--titulo); color: var(--verde); }
+.ap-celular-lista { list-style: none; margin: 0; padding: 0; }
+.ap-celular-lista li { display: flex; align-items: center; gap: 0.6em; padding: 0.8em 0.5em; border-bottom: 1px solid var(--borda); border-radius: 0.6em; font: 650 0.9em/1.25 var(--titulo); color: var(--verde); transition: background-color 250ms; }
+.ap-celular-lista li > span:last-child { margin-left: auto; font-size: 0.85em; font-weight: 800; }
+.ap-celular-lista li.ap-tocado { background: var(--menta); }
+.ap-bolinha { flex: none; width: 0.5em; height: 0.5em; border-radius: 50%; background: var(--agua); }
+.ap-celular-form { display: flex; flex-direction: column; }
+.ap-celular-form > span:not(.ap-botao-app) { display: flex; justify-content: space-between; padding: 0.75em 0; border-bottom: 1px solid var(--borda); color: var(--suave); font-size: 0.9em; }
+.ap-celular-form b { color: var(--verde); font-family: var(--titulo); font-variant-numeric: tabular-nums; }
+.ap-celular-form .ap-botao-app { margin-top: 1.4em; }
+.ap-celular-status { display: flex; flex-direction: column; align-items: center; gap: 0.7em; margin-top: 6em; text-align: center; color: var(--verde); font-family: var(--titulo); }
+.ap-celular-status small { color: var(--suave); font-family: inherit; }
+.ap-girando { width: 2em; height: 2em; border-radius: 50%; border: 3px solid var(--menta); border-top-color: var(--verde); }
+
+.ap-impressora { display: flex; flex-direction: column; align-items: center; margin-top: 4em; }
+.ap-boca { position: relative; z-index: 1; width: 15em; height: 7.5em; border-radius: 1.2em 1.2em 0.7em 0.7em; background: linear-gradient(#e9e4d8, #d5cfc1); box-shadow: inset 0 -0.35em 0 #bdb6a6, 0 1.2em 2em -1em rgb(51 38 26 / 40%); }
+.ap-boca::before { content: ''; position: absolute; left: 1.2em; top: 1.2em; width: 0.6em; height: 0.6em; border-radius: 50%; background: var(--agua); }
+.ap-boca::after { content: ''; position: absolute; left: 1.4em; right: 1.4em; bottom: 0.9em; height: 0.35em; border-radius: 99em; background: #3a3a33; }
+.ap-saida { width: 11.5em; height: 14em; margin-top: -1.25em; overflow: hidden; }
+.ap-etiqueta-saindo {
+  display: flex; flex-direction: column; gap: 0.45em; padding: 1.6em 0.8em 0.8em; background: var(--branco); color: #161b18;
+  font: 0.68em/1.25 Arimo, Arial, sans-serif; box-shadow: 0 0.4em 0.8em rgb(51 38 26 / 18%); transform: translateY(-100%);
+}
+.ap-etiqueta-saindo > b { font-size: 1.15em; }
+.ap-etq-tabela { display: flex; flex-direction: column; border: 1.5px solid #161b18; padding: 0.25em 0.35em; }
+.ap-etq-tabela > span:first-child { font-weight: 700; text-align: center; border-bottom: 1.5px solid #161b18; padding-bottom: 0.15em; }
+.ap-etq-tabela > span:not(:first-child) { display: flex; justify-content: space-between; border-bottom: 1px solid #9a9a9a; padding: 0.12em 0; }
+.ap-etq-tabela i, .ap-etq-rodape i { font-style: normal; }
+.ap-etq-rodape { display: flex; justify-content: space-between; font-weight: 700; }
+.ap-etiqueta-saindo.ap-saindo { transform: translateY(0); transition: transform 2.6s linear; }
+.ap-etiqueta-saindo.ap-cortada { transform: translateY(110%); opacity: 0; transition: transform 600ms ease-in, opacity 600ms; }
+
+/* ---------- Movimento: só para quem não pediu menos ---------- */
+@media (prefers-reduced-motion: no-preference) {
+  .ap-cena { animation: ap-cena-entra 500ms cubic-bezier(0.16, 1, 0.3, 1) backwards; }
+  .ap-pergunta { animation: ap-cena-entra 450ms cubic-bezier(0.16, 1, 0.3, 1) backwards; }
+  .ap-lendo .ap-varredura { animation: ap-varrer 1.6s cubic-bezier(0.45, 0, 0.55, 1) 2; }
+  .ap-cursor { animation: ap-piscar 1s steps(1) infinite; }
+  .ap-girando { animation: ap-girar 0.9s linear infinite; }
+  @keyframes ap-cena-entra { from { opacity: 0; transform: translateY(0.8em); } }
+  @keyframes ap-varrer { 0% { top: -3em; opacity: 1; } 90% { opacity: 1; } 100% { top: 100%; opacity: 0; } }
+  @keyframes ap-piscar { 50% { opacity: 0; } }
+  @keyframes ap-girar { to { transform: rotate(360deg); } }
+
+  /* Abertura: os traços ligam o prato ao preço e às calorias. */
+  .ap-traco path { stroke-dasharray: 1; stroke-dashoffset: 1; animation: ap-desenhar 900ms cubic-bezier(0.65, 0, 0.35, 1) 450ms forwards; }
+  .ap-energia .ap-traco path { animation-delay: 600ms; }
+  .ap-traco circle { transform-box: fill-box; transform-origin: center; animation: ap-ponto 420ms cubic-bezier(0.2, 1.5, 0.45, 1) 1.25s backwards; }
+  .ap-energia .ap-traco circle { animation-delay: 1.4s; }
+  @keyframes ap-desenhar { to { stroke-dashoffset: 0; } }
+  @keyframes ap-ponto { from { transform: scale(0); } }
+
+  /* Como funciona: as etapas acendem na ordem do trabalho. */
+  .ap-anima:not(.ap-visto) .ap-fluxo-etapa > a > span { opacity: 0; transform: scale(0.6); }
+  .ap-anima:not(.ap-visto) .ap-fluxo-etapa > svg { clip-path: inset(0 100% 0 0); }
+  .ap-visto .ap-fluxo-etapa > a > span { transition: opacity 400ms, transform 600ms cubic-bezier(0.2, 1.5, 0.45, 1); transition-delay: calc(var(--i) * 320ms); }
+  .ap-visto .ap-fluxo-etapa > svg { transition: clip-path 380ms ease-out; transition-delay: calc(var(--i) * 320ms + 220ms); }
+}
+
+/* ---------- Telas menores ---------- */
+@media (max-width: 68rem) {
+  .ap-janela { grid-template-columns: 10.5em minmax(0, 1fr); }
+  .ap-janela-corpo { padding: 1.3em 1.4em; }
+  .ap-telas-texto { grid-template-columns: 1fr; }
+  .ap-telas-texto h2 { max-width: none; }
+}
+@media (max-width: 59rem) {
+  .ap-abas-telas { overflow-x: auto; scrollbar-width: none; }
+  .apresentacao .ap-abas-telas button { flex: none; }
+  .ap-janela { grid-template-columns: minmax(0, 1fr); height: 31em; }
+  .ap-janela-menu { display: none; }
+  .ap-cozinha .ap-limite { grid-template-columns: 1fr; gap: 2.5em; }
+  .ap-cozinha-texto h2, .ap-cozinha-texto p { max-width: none; }
+}
+@media (max-width: 48rem) {
+  .ap-janela { height: 36em; font-size: 0.8rem; }
+  .ap-janela-corpo { padding: 1.1em 1em; }
+  .ap-cena-receita, .ap-cena-perguntas, .ap-cena-tabela, .ap-cena-preco { grid-template-columns: 1fr; gap: 1.1em; }
+  .ap-foto-receita { display: none; }
+  .ap-secoes-app { display: none; }
+  .ap-pergunta { min-height: 7em; }
+  .ap-aprovacao { flex-direction: row; flex-wrap: wrap; align-items: center; }
+  .ap-aprovacao p { flex: 1 1 100%; }
+  .ap-carimbo { margin: 0 0 0 auto; font-size: 1.25em; }
+  .ap-barras li { grid-template-columns: 8.2em minmax(0, 1fr) 4.4em; padding: 0.32em 0; }
+  .ap-conta-preco { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5em 1.2em; padding: 0.9em 1em; }
+  .ap-conta-preco > span:not(.ap-preco-grande) { flex-direction: column; gap: 0.1em; }
+  .ap-conta-preco .ap-preco-grande { grid-column: 1 / -1; flex-direction: row; align-items: center; padding-top: 0.5em; }
+  .ap-preco-grande b { font-size: 1.8em; }
+  .ap-conta-preco .ap-pilula { grid-column: 1 / -1; }
+  .ap-aviso-app { top: auto; bottom: 1.2em; right: 50%; transform: translate(50%, 0.6em); }
+  .ap-aviso-app.ap-dentro { transform: translate(50%, 0); }
+  .ap-folha-cardapio.ap-tv { width: 100%; height: 12em; }
+  .ap-bancada-cozinha { gap: 1.2em; font-size: clamp(0.62rem, 2.6vw, 0.8rem); }
+  .ap-impressora { margin-top: 3em; }
+}

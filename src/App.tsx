@@ -15,6 +15,7 @@ import { TelaConta } from './telas/Conta.tsx'
 import { TelaCardapios } from './telas/Cardapios.tsx'
 import { Icone, type NomeIcone } from './icones.tsx'
 import { CardapioPublico } from './cardapio/Publico.tsx'
+import { Apresentacao } from './telas/Apresentacao.tsx'
 
 export function useRota(): string[] {
   const ler = (): string[] => decodeURIComponent(location.hash.replace(/^#\/?/, '')).split('/').filter(Boolean)
@@ -34,13 +35,36 @@ export function App() {
   return <AppInterno />
 }
 
+// As âncoras da apresentação não usam a barra das rotas internas.
+function telaPublica() {
+  if (location.hash === '#/cadastro') return 'cadastro'
+  if (location.hash.startsWith('#/') && location.hash !== '#/') return 'entrar'
+  return 'apresentacao'
+}
+
+function Visitante({ pronto }: { pronto: () => void }) {
+  const [tela, setTela] = useState(telaPublica)
+  useEffect(() => {
+    const mudou = () => setTela(telaPublica())
+    window.addEventListener('hashchange', mudou)
+    return () => window.removeEventListener('hashchange', mudou)
+  }, [])
+  if (tela === 'cadastro') return <CriarConta pronto={pronto} />
+  if (tela === 'entrar') return <Entrar pronto={pronto} />
+  return <Apresentacao />
+}
+
 function AppInterno() {
-  const [fase, setFase] = useState<'carregando' | 'entrar' | 'criar' | 'pronto' | 'offline' | 'aba-antiga'>('carregando')
+  const [fase, setFase] = useState<'carregando' | 'visitante' | 'pronto' | 'offline' | 'aba-antiga'>('carregando')
   const [estado, setEstado] = useState<EstadoServidor | null>(null)
   const [inicio, setInicio] = useState<Inicio | null>(null)
 
   const aplicar = async (i: Inicio): Promise<void> => {
     const novo = await api<EstadoServidor>('GET', '/api/estado', undefined, i.empresaAtual.id)
+    // Preserva o destino de quem abriu uma ficha pelo link antes de entrar.
+    if (telaPublica() !== 'entrar' || location.hash === '#/entrar') {
+      history.replaceState(null, '', '#/inicio')
+    }
     definirEmpresaDaAba(i.empresaAtual.id)
     setEstado(novo)
     setInicio(i)
@@ -49,7 +73,7 @@ function AppInterno() {
   const carregar = async (): Promise<void> => {
     try {
       const i = await api<Inicio>('GET', '/api/inicio')
-      if (!i.usuario) { definirEmpresaDaAba(''); return setFase('entrar') }
+      if (!i.usuario) { definirEmpresaDaAba(''); return setFase('visitante') }
       await aplicar(i)
     } catch {
       setFase('offline')
@@ -57,7 +81,7 @@ function AppInterno() {
   }
   useEffect(() => {
     void carregar()
-    const expirou = (): void => setFase('entrar')
+    const expirou = (): void => setFase('visitante')
     const antiga = (): void => setFase('aba-antiga')
     window.addEventListener('sessao-expirou', expirou)
     window.addEventListener('aba-antiga', antiga)
@@ -70,8 +94,7 @@ function AppInterno() {
   if (fase === 'carregando') return <div className="tela-cheia"><p>Carregando…</p></div>
   if (fase === 'offline') return <div className="tela-cheia"><div className="cartao-entrada"><h1>Sem conexão com o servidor</h1><p>Confira se o app está rodando no computador da cozinha e tente de novo.</p><button className="primario" onClick={() => void carregar()}>Tentar de novo</button></div></div>
   if (fase === 'aba-antiga') return <div className="tela-cheia"><div className="cartao-entrada" role="alert"><h1>Restaurante trocado</h1><p>{ABA_ANTIGA}</p><button className="primario" onClick={() => location.reload()}>Recarregar</button></div></div>
-  if (fase === 'criar') return <CriarConta pronto={() => void carregar()} voltar={() => setFase('entrar')} />
-  if (fase === 'entrar' || !estado || !inicio) return <Entrar pronto={() => void carregar()} criar={() => setFase('criar')} />
+  if (fase === 'visitante' || !estado || !inicio) return <Visitante pronto={() => void carregar()} />
   const conta: Conta = {
     empresas: inicio.empresas,
     empresaAtual: inicio.empresaAtual,
@@ -89,7 +112,7 @@ function AppInterno() {
   }
   return (
     <ProvedorEstado key={inicio.empresaAtual.id} inicial={estado} conta={conta}>
-      <Moldura sair={() => { void api('POST', '/api/sair').then(() => { definirEmpresaDaAba(''); setFase('entrar') }) }} />
+      <Moldura sair={() => { void api('POST', '/api/sair').then(() => { definirEmpresaDaAba(''); ir('entrar'); setFase('visitante') }) }} />
     </ProvedorEstado>
   )
 }
@@ -259,7 +282,11 @@ function SeletorRestaurante() {
   )
 }
 
-function Entrar({ pronto, criar }: { pronto: () => void; criar: () => void }) {
+function VoltarApresentacao() {
+  return <a className="voltar-apresentacao" href="#topo"><Icone nome="seta" /> Voltar ao site</a>
+}
+
+function Entrar({ pronto }: { pronto: () => void }) {
   const [login, setLogin] = useState('')
   const [senha, setSenha] = useState('')
   const [erro, setErro] = useState<string | null>(null)
@@ -280,7 +307,8 @@ function Entrar({ pronto, criar }: { pronto: () => void; criar: () => void }) {
         <Campo rotulo="E-mail ou usuário">{(id) => <input id={id} value={login} onChange={(ev) => setLogin(ev.target.value)} autoComplete="username" autoFocus required />}</Campo>
         <Campo rotulo="Senha" erro={erro}>{(id) => <input id={id} type="password" value={senha} onChange={(ev) => setSenha(ev.target.value)} autoComplete="current-password" required />}</Campo>
         <button className="primario largo" type="submit">Entrar</button>
-        <button className="discreto largo" type="button" onClick={criar}>Criar conta do meu restaurante</button>
+        <a className="botao discreto largo" href="#/cadastro">Criar conta do meu restaurante</a>
+        <VoltarApresentacao />
       </form>
     </div>
   )
@@ -289,7 +317,7 @@ function Entrar({ pronto, criar }: { pronto: () => void; criar: () => void }) {
 /** Onde fica guardado, por conta, o login que o servidor montou e que a pessoa ainda não viu. */
 export const chaveAvisoLogin = (contaId: string): string => `somaprato:aviso-login:${contaId}`
 
-function CriarConta({ pronto, voltar }: { pronto: () => void; voltar: () => void }) {
+function CriarConta({ pronto }: { pronto: () => void }) {
   const [f, setF] = useState({ empresa: '', nome: '', login: '', senha: '', rt: true, exemplos: true })
   const [erro, setErro] = useState<string | null>(null)
   const enviar = async (ev: FormEvent): Promise<void> => {
@@ -317,7 +345,8 @@ function CriarConta({ pronto, voltar }: { pronto: () => void; voltar: () => void
         <label className="marcar"><input type="checkbox" checked={f.rt} onChange={(ev) => setF({ ...f, rt: ev.target.checked })} /> Sou também a nutricionista responsável técnica (RT)</label>
         <label className="marcar"><input type="checkbox" checked={f.exemplos} onChange={(ev) => setF({ ...f, exemplos: ev.target.checked })} /> Começar com os 3 pratos de exemplo</label>
         <button className="primario largo" type="submit">Começar</button>
-        <button className="discreto largo" type="button" onClick={voltar}>Já tenho conta</button>
+        <a className="botao discreto largo" href="#/entrar">Já tenho conta</a>
+        <VoltarApresentacao />
       </form>
     </div>
   )

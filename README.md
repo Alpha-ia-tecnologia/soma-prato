@@ -21,7 +21,11 @@ npm start         # abre em http://localhost:3000
 
 Para desenvolver, use `npm run dev`: o servidor reinicia sozinho e a interface abre em http://localhost:5173.
 
-No primeiro acesso o app pede o nome do restaurante e cria a conta de administração. Marque "Começar com os 3 pratos de exemplo" para ver o fluxo completo. Cada restaurante tem um schema próprio no Postgres, e os arquivos enviados ficam na pasta `ARQUIVOS`. Sem `BANCO_URL`, ou com o banco fora do ar, o app avisa e não sobe. O endereço `/api/saude` responde `{"ok":true}`, ou 503 se o banco cair.
+No primeiro acesso, use "Ver demonstração" (`/#recursos`) para testar o rendimento de uma receita, simular o preço e conferir uma prévia do cardápio sem cadastro. Os dados são ilustrativos e as mudanças ficam só na página.
+
+Use "Criar conta" (`/#/cadastro`) para cadastrar o restaurante e a conta de administração. Marque "Começar com os 3 pratos de exemplo" para ver o fluxo completo. Quem já tem conta pode usar "Entrar" (`/#/entrar`). Com a sessão aberta, o app vai direto ao painel.
+
+Cada restaurante tem um schema próprio no Postgres, e os arquivos enviados ficam na pasta `ARQUIVOS`. Sem `BANCO_URL`, ou com o banco fora do ar, o app avisa e não sobe. O endereço `/api/saude` responde `{"ok":true}`, ou 503 se o banco cair.
 
 Outros comandos:
 - `npm test` roda os testes (norma, cálculo, etiqueta, leitura de medidas e planilhas, rotas da IA com um leitor falso, fila de impressão e o banco). Precisa do Postgres de `npm run pg:teste`.
@@ -142,7 +146,7 @@ O arquivo `SomaPrato.apk` abre o sistema dentro de um app, com ícone na tela do
 
 A versão 1.1 do app já vem apontada para o servidor na internet (o domínio do Easypanel). Não depende de nenhum computador ligado:
 1. Instale o APK. O Android pede para permitir a instalação de fora da loja: aceite para este arquivo.
-2. Abra o SomaPrato. Ele entra direto na tela de login.
+2. Abra o SomaPrato e toque em "Entrar" na página inicial.
 3. Entre com o mesmo login e senha da web.
 
 Quem tinha a versão antiga com um endereço de rede local guardado passa a usar o servidor na internet ao instalar a nova. Como o endereço é https, o microfone funciona e dá para ditar a receita pelo app. Para apontar para outro servidor, use o botão de trocar endereço do app.
