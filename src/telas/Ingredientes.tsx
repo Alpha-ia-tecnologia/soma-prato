@@ -13,7 +13,7 @@ import { LeitorRotulo } from './LeitorRotulo.tsx'
 
 const semAcento = (s: string): string => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 
-function pendencias(ing: Ingrediente): string[] {
+export function pendencias(ing: Ingrediente): string[] {
   const c = composicaoEfetiva(ing)
   const faltam = CHAVES_COMPOSICAO.filter((k) => k !== 'energia' && c[k].v === null).length
   return [...(!ing.conferido ? ['conferir alergênicos'] : []), ...(faltam ? [`${faltam} ${faltam === 1 ? 'valor' : 'valores'} sem informar`] : []), ...(!ing.precos.length ? ['sem preço'] : [])]

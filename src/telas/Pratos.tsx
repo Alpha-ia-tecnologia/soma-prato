@@ -16,7 +16,7 @@ export function contarPerguntas(i: InfoPrato): number {
   return alvos.size + i.analise.faltasPrato.length
 }
 
-function frase(i: InfoPrato): string {
+export function frase(i: InfoPrato): string {
   if (i.situacao === 'completar') {
     const n = contarPerguntas(i)
     return n ? `${n} ${n === 1 ? 'pergunta' : 'perguntas'} para fechar a tabela` : 'Coloque os ingredientes'

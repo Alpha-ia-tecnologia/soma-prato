@@ -580,20 +580,33 @@ details.bloco[open] > summary { margin-bottom: 0.6rem; }
 .subtitulo { color: var(--suave); margin: 0.2rem 0 0; }
 .inicio { max-width: 44rem; display: flex; flex-direction: column; gap: 1rem; }
 .inicio > h1 { margin-bottom: -0.75rem; }
-.painel-fichas {
-  display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem;
-  padding: 1.25rem 1.4rem; border-radius: 20px; background: var(--verde); color: var(--branco); text-decoration: none;
-}
-.painel-fichas:hover { color: var(--branco); background: var(--verde-escuro); }
-.painel-fichas > span:first-child { display: flex; flex-direction: column; }
-.painel-fichas .rotulo { font-family: var(--titulo); font-weight: 600; font-size: 1rem; }
-.painel-fichas .total { font-family: var(--titulo); font-weight: 800; font-size: 3rem; line-height: 1.05; font-variant-numeric: tabular-nums; }
-.painel-fichas .detalhe { font-size: 0.88rem; color: #cfe3dc; }
-.barras { display: flex; align-items: flex-end; gap: 0.35rem; height: 4.2rem; flex: none; }
-.barras > span { width: 1rem; border-radius: 5px; background: var(--agua); }
-.barras .barra-1 { background: #4fb9a5; }
-.barras .barra-2 { background: var(--laranja); }
 .inicio > .grande { gap: 0.6rem; }
+
+/* O que falta: o bloco de destaque do Início. Papel creme, grupos na ordem do trabalho, cada linha leva ao lugar de resolver. */
+.o-que-falta { background: var(--creme); border: 1px solid var(--borda); border-radius: var(--raio-grande); padding: 1.1rem 1.25rem 0.75rem; }
+.o-que-falta > h2 { display: flex; align-items: center; gap: 0.6rem; margin: 0; }
+.o-que-falta .contagem { display: inline-grid; place-items: center; min-width: 1.75rem; height: 1.75rem; padding: 0 0.5rem; border-radius: 999px; background: var(--laranja); color: var(--branco); font-size: 0.9rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.grupo-falta { margin-top: 1.1rem; }
+.grupo-falta h3 { display: flex; align-items: baseline; gap: 0.45rem; margin: 0 0 0.15rem; font-size: 0.95rem; color: var(--verde); }
+.contagem-grupo { color: var(--suave); font-weight: 600; font-variant-numeric: tabular-nums; }
+.grupo-falta ul { list-style: none; margin: 0; padding: 0; }
+.grupo-falta li + li { border-top: 1px solid var(--borda); }
+.grupo-falta a { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0.75rem; padding: 0.65rem 0.5rem; margin: 0 -0.5rem; border-radius: 10px; color: var(--tinta); text-decoration: none; }
+.grupo-falta a:hover { background: var(--branco); }
+.grupo-falta a:focus-visible { outline: 2px solid var(--agua); outline-offset: 2px; }
+.falta-texto-item { display: flex; flex-direction: column; min-width: 0; }
+.falta-nome { font-family: var(--titulo); font-weight: 700; color: var(--verde); overflow-wrap: anywhere; }
+.falta-detalhe { font-size: 0.86rem; color: var(--suave); overflow-wrap: anywhere; }
+.falta-acao { display: inline-flex; align-items: center; gap: 0.2rem; font-family: var(--titulo); font-weight: 700; font-size: 0.9rem; color: var(--verde); white-space: nowrap; }
+.falta-acao .icone { width: 1.05rem; height: 1.05rem; }
+.mais-itens { margin: 0.1rem 0 0 -0.5rem; font-size: 0.88rem; }
+.o-que-falta.em-dia { background: var(--menta-suave); border-color: transparent; padding-bottom: 1.1rem; }
+.o-que-falta.em-dia p { margin: 0.3rem 0 0; color: var(--suave); }
+@media (max-width: 760px) {
+  .o-que-falta { padding: 0.95rem 0.95rem 0.6rem; }
+  .falta-acao { font-size: 0; gap: 0; }
+  .falta-acao .icone { width: 1.25rem; height: 1.25rem; }
+}
 .secao-inicio { margin-top: 0.5rem; }
 .cabecalho-secao { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; margin-bottom: 0.6rem; }
 .cabecalho-secao a { font-size: 0.9rem; font-weight: 600; color: var(--falta); text-decoration: none; }

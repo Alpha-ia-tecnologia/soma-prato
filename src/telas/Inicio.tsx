@@ -5,7 +5,8 @@ import { useApp } from '../estado.tsx'
 import { Icone } from '../icones.tsx'
 import { brl } from '../ui.tsx'
 import { NOME_PERFIL } from './Ajustes.tsx'
-import { AlertasPreco } from './Pratos.tsx'
+import { pendencias } from './Ingredientes.tsx'
+import { frase } from './Pratos.tsx'
 
 const NOME_SITUACAO = { imprimir: 'Aprovado', aprovar: 'Esperando o RT', completar: 'Para completar' } as const
 
@@ -37,22 +38,109 @@ function LinhaAtalho({ p, href }: { p: Prato; href: string }) {
   )
 }
 
-function Barras({ valores }: { valores: number[] }) {
-  const maior = Math.max(1, ...valores)
+type Pendencia = { chave: string; nome: string; detalhe: string; href: string }
+type Grupo = { id: string; titulo: string; acao: string; itens: Pendencia[] }
+
+/** O que espera alguém nesta conta, em grupos e na ordem do trabalho. Cada item leva direto ao lugar de resolver. */
+function useOQueFalta(): Grupo[] {
+  const { e, info, pode, ctx } = useApp()
+  const pratos = e.pratos.map((d) => d.dados).filter((p) => !p.arquivado && p.tipo === 'prato')
+  const comInfo = pratos.flatMap((p) => { const i = info(p.id); return i ? [{ p, i }] : [] })
+  const grupos: Grupo[] = []
+  if (pode('rt')) {
+    grupos.push({
+      id: 'completar', titulo: 'Fichas com perguntas', acao: 'Responder',
+      itens: comInfo.filter(({ i }) => i.situacao === 'completar').map(({ p, i }) => ({ chave: p.id, nome: p.nome, detalhe: frase(i), href: `#/prato/${p.id}` })),
+    })
+    grupos.push({
+      id: 'aprovar', titulo: 'Esperando a sua aprovação', acao: 'Revisar',
+      itens: comInfo.filter(({ i }) => i.situacao === 'aprovar').map(({ p, i }) => ({ chave: p.id, nome: p.nome, detalhe: frase(i), href: `#/prato/${p.id}/tabela` })),
+    })
+  }
+  if (pode('gestor')) {
+    grupos.push({
+      id: 'validar', titulo: 'Preços para validar', acao: 'Validar',
+      itens: comInfo.flatMap(({ p, i }) => {
+        const venda = i.analise.custo.praticado ?? i.analise.custo.sugerido
+        if (venda === null) return []
+        const v = e.validacoes[p.id]
+        if (v && Math.abs(v.preco - venda) <= 0.004) return []
+        return [{ chave: p.id, nome: p.nome, detalhe: v ? `Mudou de ${brl(v.preco)} para ${brl(venda)} depois da validação` : `${brl(venda)}, ainda sem validação. Sem ela o prato não entra no cardápio`, href: `#/prato/${p.id}/preco` }]
+      }),
+    })
+  }
+  if (pode('rt', 'gestor', 'admin')) {
+    grupos.push({
+      id: 'cmv', titulo: 'Acima da meta de CMV', acao: 'Rever preço',
+      itens: comInfo.filter(({ i }) => i.analise.custo.acimaDaMeta).map(({ p, i }) => {
+        const c = i.analise.custo
+        return { chave: p.id, nome: p.nome, detalhe: `CMV de ${Math.round((c.cmvPraticado ?? 0) * 100)}%, meta de ${Math.round(c.cmvAlvo * 100)}%`, href: `#/prato/${p.id}/preco` }
+      }),
+    })
+    const usados = new Set(pratos.flatMap((p) => p.itens.filter((x) => x.ref.tipo === 'ingrediente').map((x) => x.ref.id)))
+    grupos.push({
+      id: 'ingredientes', titulo: 'Ingredientes incompletos', acao: 'Completar',
+      itens: [...usados].flatMap((id) => {
+        const ing = ctx.ingredientes.get(id)
+        const falta = ing && !ing.arquivado ? pendencias(ing) : []
+        return ing && falta.length ? [{ chave: id, nome: ing.nome, detalhe: falta.join(', '), href: `#/ingrediente/${id}` }] : []
+      }).sort((a, b) => a.nome.localeCompare(b.nome)),
+    })
+  }
+  return grupos.filter((g) => g.itens.length > 0)
+}
+
+const POR_GRUPO = 3
+
+function OQueFalta() {
+  const grupos = useOQueFalta()
+  const [abertos, setAbertos] = useState<string[]>([])
+  if (!grupos.length) {
+    return (
+      <section className="o-que-falta em-dia" aria-labelledby="titulo-falta">
+        <h2 id="titulo-falta">Tudo em dia</h2>
+        <p>Nenhuma ficha, preço ou ingrediente esperando por você.</p>
+      </section>
+    )
+  }
+  const total = grupos.reduce((n, g) => n + g.itens.length, 0)
   return (
-    <span className="barras" aria-hidden="true">
-      {valores.map((v, k) => <span key={k} className={`barra-${k}`} style={{ height: `${18 + (v / maior) * 82}%` }} />)}
-    </span>
+    <section className="o-que-falta" aria-labelledby="titulo-falta">
+      <h2 id="titulo-falta">O que falta <span className="contagem">{total}</span></h2>
+      {grupos.map((g) => {
+        const aberto = abertos.includes(g.id)
+        const itens = aberto ? g.itens : g.itens.slice(0, POR_GRUPO)
+        return (
+          <div key={g.id} className="grupo-falta">
+            <h3>{g.titulo} <span className="contagem-grupo">{g.itens.length}</span></h3>
+            <ul>
+              {itens.map((i) => (
+                <li key={i.chave}>
+                  <a href={i.href}>
+                    <span className="falta-texto-item">
+                      <span className="falta-nome">{i.nome}</span>
+                      <span className="falta-detalhe">{i.detalhe}</span>
+                    </span>
+                    <span className="falta-acao">{g.acao}<Icone nome="seta" className="icone seta" /></span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+            {g.itens.length > POR_GRUPO && (
+              <button className="discreto mais-itens" aria-expanded={aberto} onClick={() => setAbertos((x) => (aberto ? x.filter((y) => y !== g.id) : [...x, g.id]))}>
+                {aberto ? 'Mostrar menos' : `Mostrar mais ${g.itens.length - POR_GRUPO}`}
+              </button>
+            )}
+          </div>
+        )
+      })}
+    </section>
   )
 }
 
 export function TelaInicio() {
-  const { e, info, pode } = useApp()
+  const { e, pode } = useApp()
   const pratos = e.pratos.filter((d) => !d.dados.arquivado && d.dados.tipo === 'prato')
-  const conta = (s: string): number => pratos.filter((d) => info(d.dados.id)?.situacao === s).length
-  const aprovados = conta('imprimir')
-  const esperando = conta('aprovar')
-  const completar = conta('completar')
   const recentes = [...pratos].sort((a, b) => b.atualizado.localeCompare(a.atualizado)).slice(0, 5)
   const operador = !pode('rt', 'gestor', 'admin')
   const primeiro = e.usuario.nome.trim().split(/\s+/)[0]
@@ -61,7 +149,6 @@ export function TelaInicio() {
   const fecharAviso = (): void => { localStorage.removeItem(chave); setLoginGuardado(null) }
 
   const criar = (): void => ir('nova')
-  const partes = [`${aprovados} ${aprovados === 1 ? 'aprovada' : 'aprovadas'}`, `${esperando} esperando o RT`, `${completar} para completar`]
 
   return (
     <div className="pagina inicio">
@@ -75,26 +162,17 @@ export function TelaInicio() {
         </div>
       )}
 
-      <a className="painel-fichas" href="#/pratos">
-        <span>
-          <span className="rotulo">Fichas técnicas</span>
-          <span className="total">{pratos.length}</span>
-          <span className="detalhe">{partes.join(', ')}</span>
-        </span>
-        <Barras valores={[aprovados, esperando, completar]} />
-      </a>
-
       {pode('rt') && <button className="primario grande largo" onClick={criar}><Icone nome="mais_sinal" /> Nova ficha</button>}
 
-      {!operador && <AlertasPreco />}
+      {!operador && <OQueFalta />}
 
       {operador ? (
         <ProntosParaImprimir />
       ) : (
         <section className="secao-inicio">
           <div className="cabecalho-secao">
-            <h2>Pratos recentes</h2>
-            <a href="#/pratos">Ver todas</a>
+            <h2>Continuar de onde parou</h2>
+            <a href="#/pratos">Ver todas as fichas</a>
           </div>
           {recentes.length ? (
             <ul className="atalhos">{recentes.map((d) => <LinhaAtalho key={d.dados.id} p={d.dados} href={`#/prato/${d.dados.id}`} />)}</ul>
