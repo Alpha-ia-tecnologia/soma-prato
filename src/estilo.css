@@ -133,8 +133,9 @@ fieldset:disabled .segmentos { opacity: 0.7; }
 .marca img { height: 1.9rem; width: auto; display: block; }
 .marca .empresa { font-size: 0.85rem; color: var(--suave); padding-left: 0.75rem; border-left: 1px solid var(--borda); max-width: 12rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .topo nav { display: flex; gap: 0.1rem; flex: 1; overflow-x: auto; align-self: stretch; }
-.topo nav a { display: flex; align-items: center; color: var(--suave); text-decoration: none; padding: 0 0.75rem; font-family: var(--titulo); font-weight: 600; font-size: 0.95rem; white-space: nowrap; position: relative; }
+.topo nav a { display: flex; align-items: center; gap: 0.45rem; color: var(--suave); text-decoration: none; padding: 0 0.75rem; font-family: var(--titulo); font-weight: 600; font-size: 0.95rem; white-space: nowrap; position: relative; }
 .topo nav a:hover { color: var(--verde); }
+.topo nav .icone { width: 1.15rem; height: 1.15rem; }
 .topo nav a[aria-current='page'] { color: var(--verde); font-weight: 700; }
 .topo nav a[aria-current='page']::after { content: ''; position: absolute; left: 0.75rem; right: 0.75rem; bottom: 0; height: 3px; border-radius: 3px 3px 0 0; background: var(--laranja); }
 .quem { display: flex; align-items: center; gap: 0.75rem; font-size: 0.875rem; flex: none; }
@@ -413,7 +414,6 @@ details.bloco[open] > summary { margin-bottom: 0.6rem; }
   .marca .empresa { display: none; }
   .quem { margin-left: auto; }
   .quem .salvo { font-size: 0.8rem; }
-  .quem .sair { display: none; }
   h1, .nome-prato { font-size: 1.5rem; }
   .bloco { padding: 0.95rem; }
   .linha-prato { grid-template-columns: auto 1fr auto; gap: 0.15rem 0.85rem; padding: 0.65rem 0.75rem; }

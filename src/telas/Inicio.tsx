@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { Prato } from '../../shared/tipos.ts'
 import { chaveAvisoLogin, iniciais, ir, useSecoes } from '../App.tsx'
 import { useApp } from '../estado.tsx'
-import { Icone, type NomeIcone } from '../icones.tsx'
+import { Icone } from '../icones.tsx'
 import { brl } from '../ui.tsx'
 import { NOME_PERFIL } from './Ajustes.tsx'
 import { AlertasPreco } from './Pratos.tsx'
@@ -143,14 +143,8 @@ export function TelaEtiquetas() {
 }
 
 export function TelaMais({ sair }: { sair: () => void }) {
-  const { e, pode, conta, avisar } = useApp()
-  const { secoes, impressao } = useSecoes()
-  const itens: { href: string; nome: string; icone: NomeIcone }[] = secoes
-    .filter((s) => !['inicio', 'pratos', 'etiquetas'].includes(s.id))
-    .map((s) => ({ href: `#/${s.id}`, nome: s.nome, icone: s.icone }))
-  if (pode('rt', 'gestor', 'admin')) itens.splice(1, 0, { href: '#/pratos/preparos', nome: 'Preparações próprias', icone: 'preparo' })
-  if (impressao) itens.push({ href: '#/impressao', nome: 'Fila de impressão', icone: 'impressora' })
-  itens.push({ href: '#/conta', nome: 'Minha conta', icone: 'pessoa' })
+  const { e, conta, avisar } = useApp()
+  const { outras: itens } = useSecoes()
   const perfis = e.usuario.perfis.map((p) => NOME_PERFIL[p]).join(', ')
   return (
     <div className="pagina pagina-estreita">

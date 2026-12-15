@@ -94,21 +94,37 @@ function AppInterno() {
   )
 }
 
-/** As seções que cada perfil vê. A barra de baixo do celular mostra só as quatro principais; o resto fica em Mais. */
+type Secao = { id: string; nome: string; icone: NomeIcone; href: string }
+
+/**
+ * O menu é o mesmo no computador (barra de cima) e no celular (barra de baixo): os destinos principais, na mesma ordem,
+ * e Mais com o resto. Cada perfil vê só o que pode usar, sem mudar a ordem.
+ */
 export function useSecoes() {
   const { e, pode } = useApp()
-  const todas: { id: string; nome: string; icone: NomeIcone; ver: boolean }[] = [
-    { id: 'inicio', nome: 'Início', icone: 'inicio', ver: true },
-    { id: 'pratos', nome: 'Fichas', icone: 'ficha', ver: true },
-    { id: 'ingredientes', nome: 'Ingredientes', icone: 'ingrediente', ver: pode('rt', 'gestor', 'admin') },
-    { id: 'cardapios', nome: 'Cardápios', icone: 'cardapio', ver: pode('rt', 'gestor', 'admin') },
-    { id: 'etiquetas', nome: 'Etiquetas', icone: 'etiqueta', ver: true },
-    { id: 'relatorios', nome: 'Relatórios', icone: 'relatorio', ver: pode('rt', 'gestor', 'admin') },
-    { id: 'historico', nome: 'Histórico', icone: 'historico', ver: true },
-    { id: 'ajustes', nome: 'Ajustes', icone: 'ajustes', ver: pode('admin', 'rt') },
-  ]
-  return { secoes: todas.filter((s) => s.ver), impressao: e.impressoras.length > 0 || pode('admin') }
+  const gestao = pode('rt', 'gestor', 'admin')
+  const impressao = e.impressoras.length > 0 || pode('admin')
+  const s = (id: string, nome: string, icone: NomeIcone, ver: boolean, href = `#/${id}`): (Secao | null) => (ver ? { id, nome, icone, href } : null)
+  const principais = [
+    s('inicio', 'Início', 'inicio', true),
+    s('pratos', 'Fichas', 'ficha', true),
+    s('cardapios', 'Cardápios', 'cardapio', gestao),
+    s('etiquetas', 'Etiquetas', 'etiqueta', true),
+  ].filter((x): x is Secao => x !== null)
+  const outras = [
+    s('ingredientes', 'Ingredientes', 'ingrediente', gestao),
+    s('preparos', 'Preparações próprias', 'preparo', gestao, '#/pratos/preparos'),
+    s('relatorios', 'Relatórios', 'relatorio', gestao),
+    s('historico', 'Histórico', 'historico', true),
+    s('impressao', 'Fila de impressão', 'impressora', impressao),
+    s('ajustes', 'Ajustes', 'ajustes', pode('admin', 'rt')),
+    s('conta', 'Minha conta', 'pessoa', true),
+  ].filter((x): x is Secao => x !== null)
+  return { principais, outras, impressao }
 }
+
+/** Qual destino do menu fica marcado em cada tela. */
+const DESTINO: Record<string, string> = { inicio: 'inicio', pratos: 'pratos', prato: 'pratos', nova: 'pratos', cardapios: 'cardapios', etiquetas: 'etiquetas' }
 
 export const iniciais = (nome: string): string => {
   const p = nome.trim().split(/\s+/)
@@ -118,7 +134,7 @@ export const iniciais = (nome: string): string => {
 function Moldura({ sair }: { sair: () => void }) {
   const { e, aviso, salvando, conta } = useApp()
   const rota = useRota()
-  const { secoes } = useSecoes()
+  const { principais } = useSecoes()
   const [secao] = rota
   let tela
   if (secao === 'nova') tela = <TelaAssistente />
@@ -135,10 +151,14 @@ function Moldura({ sair }: { sair: () => void }) {
   else if (secao === 'conta') tela = <TelaConta />
   else if (secao === 'mais') tela = <TelaMais sair={sair} />
   else tela = <TelaInicio />
-  const pai: Record<string, string> = { prato: 'pratos', ingrediente: 'ingredientes', impressao: 'etiquetas' }
-  const atual = pai[secao ?? ''] ?? secao ?? 'inicio'
-  const naBarra = ['inicio', 'pratos', 'etiquetas']
-  const atualBarra = naBarra.includes(atual) ? atual : 'mais'
+  const atual = secao === 'pratos' && rota[1] === 'preparos' ? 'mais' : (DESTINO[secao ?? 'inicio'] ?? 'mais')
+  const menu: Secao[] = [...principais, { id: 'mais', nome: 'Mais', icone: 'mais', href: '#/mais' }]
+  const links = menu.map((m) => (
+    <a key={m.id} href={m.href} aria-current={atual === m.id ? 'page' : undefined}>
+      <Icone nome={m.icone} />
+      <span>{m.nome}</span>
+    </a>
+  ))
   return (
     <div className="moldura">
       <header className="topo">
@@ -147,13 +167,10 @@ function Moldura({ sair }: { sair: () => void }) {
           {conta.empresas.length < 2 && <span className="empresa">{e.empresa.nome}</span>}
         </a>
         {conta.empresas.length > 1 && <SeletorRestaurante />}
-        <nav aria-label="Seções">
-          {secoes.map((s) => <a key={s.id} href={`#/${s.id}`} aria-current={atual === s.id ? 'page' : undefined}>{s.nome}</a>)}
-        </nav>
+        <nav className="menu-topo" aria-label="Seções">{links}</nav>
         <div className="quem">
           <span className={`salvo${salvando ? ' salvando' : ''}`} role="status">{salvando ? 'Salvando…' : 'Tudo salvo'}</span>
-          <a className="avatar" href="#/mais" title={`${e.usuario.nome}: conta e outras seções`} aria-label={`${e.usuario.nome}: conta e outras seções`}>{iniciais(e.usuario.nome)}</a>
-          <button className="discreto sair" onClick={sair}>Sair</button>
+          <a className="avatar" href="#/conta" title={`${e.usuario.nome}: minha conta`} aria-label={`${e.usuario.nome}: minha conta`}>{iniciais(e.usuario.nome)}</a>
         </div>
       </header>
       {conta.empresaAtual.situacao === 'suspensa' && (
@@ -162,14 +179,7 @@ function Moldura({ sair }: { sair: () => void }) {
         </div>
       )}
       <main>{tela}</main>
-      <nav className="barra-baixo" aria-label="Seções principais">
-        {[...secoes.filter((s) => naBarra.includes(s.id)), { id: 'mais', nome: 'Mais', icone: 'mais' as const }].map((s) => (
-          <a key={s.id} href={`#/${s.id}`} aria-current={atualBarra === s.id ? 'page' : undefined}>
-            <Icone nome={s.icone} />
-            <span>{s.nome}</span>
-          </a>
-        ))}
-      </nav>
+      <nav className="barra-baixo" aria-label="Seções">{links}</nav>
       {aviso && <div className={`aviso-flutuante ${aviso.tipo}`} role={aviso.tipo === 'erro' ? 'alert' : 'status'}>{aviso.texto}</div>}
     </div>
   )
