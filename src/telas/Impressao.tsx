@@ -69,9 +69,10 @@ export function TelaImpressao() {
 
   if (!e.impressoras.length) return (
     <div className="pagina">
-      <h1>Impressão</h1>
+      <a className="voltar so-celular" href="#/mais">Mais</a>
+      <h1>Fila de impressão</h1>
       <div className="vazio">
-        <p>Nenhuma impressora cadastrada. Enquanto isso, as etiquetas saem em PDF ou ZPL pelo passo Etiqueta de cada prato.</p>
+        <p>Nenhuma impressora cadastrada. Enquanto isso, as etiquetas saem em PDF ou ZPL pela seção Etiqueta e impressão de cada ficha.</p>
         {pode('admin') && <a className="botao primario" href="#/ajustes/impressoras">Cadastrar impressora</a>}
       </div>
     </div>
@@ -79,7 +80,8 @@ export function TelaImpressao() {
 
   return (
     <div className="pagina">
-      <div className="cabecalho"><h1>Impressão</h1></div>
+      <a className="voltar so-celular" href="#/mais">Mais</a>
+      <div className="cabecalho"><h1>Fila de impressão</h1></div>
       <ul className="lista-impressoras">
         {minhas.map((imp) => {
           const est = e.estadoImpressoras[imp.id]

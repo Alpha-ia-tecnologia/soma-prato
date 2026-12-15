@@ -1,26 +1,53 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { NUTRIENTES, PARAMETROS_PADRAO, type Parametros } from '../../shared/norma.ts'
 import { MODELOS_PADRAO } from '../../shared/rotulo/etiqueta.ts'
 import { PERFIS, type Modelo, type Perfil } from '../../shared/tipos.ts'
 import { api } from '../api.ts'
 import { useApp, type Empresa, type Usuario } from '../estado.tsx'
-import { Campo, Numero, Segmentos } from '../ui.tsx'
+import { Campo, Numero, pct, Segmentos } from '../ui.tsx'
+import { Icone } from '../icones.tsx'
 import { SecaoImpressao } from './AjustesImpressao.tsx'
 
 export const NOME_PERFIL: Record<Perfil, string> = { admin: 'Administração', rt: 'Nutricionista RT', operador: 'Operação (imprime)', gestor: 'Gestão (preços)' }
 
-export function TelaAjustes() {
-  const { pode } = useApp()
+type Grupo = { id: string; nome: string; resumo: string; tela: () => ReactNode }
+
+/** Ajustes em grupos: no computador, a lista fica ao lado; no celular, a lista abre cada grupo numa tela. */
+export function TelaAjustes({ grupo }: { grupo?: string }) {
+  const { e, pode } = useApp()
   const admin = pode('admin')
+  const n = (x: number, um: string, varios: string): string => `${x} ${x === 1 ? um : varios}`
+  const grupos: Grupo[] = [
+    ...(admin ? [{ id: 'empresa', nome: 'Empresa', resumo: `${e.empresa.nome}, CMV padrão de ${pct(e.empresa.cmvPadrao)}`, tela: () => <SecaoEmpresa /> }] : []),
+    ...(admin || pode('rt') ? [{ id: 'etiquetas', nome: 'Modelos de etiqueta', resumo: n(e.modelos.length, 'modelo', 'modelos'), tela: () => <SecaoModelos /> }] : []),
+    ...(admin ? [
+      { id: 'impressoras', nome: 'Impressoras', resumo: e.impressoras.length ? n(e.impressoras.length, 'impressora', 'impressoras') : 'Nenhuma cadastrada', tela: () => <SecaoImpressao /> },
+      { id: 'equipe', nome: 'Equipe', resumo: 'Quem entra e o que cada um pode fazer', tela: () => <SecaoUsuarios /> },
+      { id: 'unidades', nome: 'Unidades', resumo: e.unidades.length ? e.unidades.map((u) => u.nome).join(', ') : 'Uma só cozinha', tela: () => <SecaoUnidades /> },
+      { id: 'parametros', nome: 'Parâmetros da norma', resumo: 'IN 75/2020 e RDC 429/2020', tela: () => <SecaoParametros /> },
+    ] : []),
+  ]
+  const escolhido = grupos.find((g) => g.id === grupo)
+  const atual = escolhido ?? grupos[0]
+  if (!atual) return <div className="pagina"><h1>Ajustes</h1><p className="vazio">Seu perfil não tem ajustes para mudar.</p></div>
+  const sozinho = grupos.length === 1
   return (
-    <div className="pagina">
-      <div className="cabecalho"><h1>Ajustes</h1></div>
-      {admin && <SecaoEmpresa />}
-      {(admin || pode('rt')) && <SecaoModelos />}
-      {admin && <SecaoImpressao />}
-      {admin && <SecaoUsuarios />}
-      {admin && <SecaoUnidades />}
-      {admin && <SecaoParametros />}
+    <div className={`pagina ajustes${escolhido || sozinho ? ' com-grupo' : ''}`}>
+      {escolhido && !sozinho ? <a className="voltar so-celular" href="#/ajustes">Ajustes</a> : <a className="voltar so-celular" href="#/mais">Mais</a>}
+      <div className="cabecalho cabecalho-ajustes"><h1>Ajustes</h1></div>
+      <div className={sozinho ? '' : 'ajustes-grade'}>
+        {!sozinho && (
+          <nav className="ajustes-menu" aria-label="Grupos de ajustes">
+            {grupos.map((g) => (
+              <a key={g.id} href={`#/ajustes/${g.id}`} aria-current={g.id === atual.id ? 'page' : undefined}>
+                <span className="ajustes-texto"><span className="ajustes-nome">{g.nome}</span><span className="ajustes-resumo">{g.resumo}</span></span>
+                <Icone nome="seta" className="icone seta" />
+              </a>
+            ))}
+          </nav>
+        )}
+        <div className="ajustes-conteudo" key={atual.id}>{atual.tela()}</div>
+      </div>
     </div>
   )
 }
@@ -78,7 +105,7 @@ function SecaoParametros() {
     if (r) definir((s) => ({ ...s, empresa: r }))
   }
   return (
-    <details className="bloco">
+    <details className="bloco" open>
       <summary>Parâmetros da norma</summary>
       <p className="explica">Valores da IN 75/2020 e da RDC 429/2020. Só mude se a ANVISA publicar uma revisão. Mudar recalcula todos os pratos, e os aprovados voltam para aprovação.</p>
       <div className="rolagem">

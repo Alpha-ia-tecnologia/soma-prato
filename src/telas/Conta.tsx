@@ -28,7 +28,7 @@ export function TelaConta() {
   }
   return (
     <div className="pagina pagina-estreita">
-      <a className="voltar" href="#/mais">Mais</a>
+      <a className="voltar so-celular" href="#/mais">Mais</a>
       <h1>Minha conta</h1>
       <p className="explica">Entra com {e.usuario.login}. Vale para todos os restaurantes em que você trabalha.</p>
       <form className="bloco" onSubmit={(ev) => void enviar(ev)}>

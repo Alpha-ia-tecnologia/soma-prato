@@ -27,6 +27,7 @@ export function TelaRelatorios({ aba }: { aba?: string }) {
   const atual: Aba = ABAS.some((a) => a[0] === aba) ? (aba as Aba) : 'cmv'
   return (
     <div className="pagina">
+      <a className="voltar so-celular" href="#/mais">Mais</a>
       <div className="cabecalho"><h1>Relatórios</h1></div>
       <nav className="abas" aria-label="Relatórios">
         {ABAS.map(([id, nome]) => <a key={id} href={`#/relatorios/${id}`} aria-current={atual === id ? 'page' : undefined}>{nome}</a>)}
@@ -69,7 +70,7 @@ function Bloco({ b, links, vazio }: { b: BlocoRelatorio; links: (string | null)[
       {b.titulo && <h3>{b.titulo}</h3>}
       {!b.linhas.length ? <p className="vazio-curto">{vazio}</p> : (
         <div className="rolagem">
-          <table className="tabela-relatorio">
+          <table className="tabela-relatorio pilha-celular">
             <thead><tr>{b.colunas.map((c) => <th key={c.titulo} scope="col" className={c.formato ? 'num' : ''}>{c.titulo}</th>)}</tr></thead>
             <tbody>
               {b.linhas.map((l, i) => (
@@ -79,7 +80,7 @@ function Bloco({ b, links, vazio }: { b: BlocoRelatorio; links: (string | null)[
                     const txt = formatar(v, c)
                     return j === 0
                       ? <th key={j} scope="row">{links[i] ? <a href={links[i]!}>{txt}</a> : txt}</th>
-                      : <td key={j} className={c.formato ? 'num' : ''}>{txt}</td>
+                      : <td key={j} className={c.formato ? 'num' : ''} data-rotulo={c.titulo}>{txt}</td>
                   })}
                 </tr>
               ))}

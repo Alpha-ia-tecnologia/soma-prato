@@ -26,10 +26,13 @@ export function TelaHistorico() {
   const [aba, setAba] = useState<'impressoes' | 'aprovacoes' | 'alteracoes' | 'ia'>('impressoes')
   const [vendo, setVendo] = useState<string | null>(null)
   const [prato, setPrato] = useState('')
+  // A lista cresce todo dia: mostra 50 por vez.
+  const [limite, setLimite] = useState(50)
   useEffect(() => {
     setH(null)
     api<Historico>('GET', `/api/historico${prato ? `?prato=${prato}` : ''}`).then(setH, (x: Error) => setErro(x.message))
   }, [prato])
+  useEffect(() => { setLimite(50) }, [prato, aba])
   const gestao = pode('admin', 'rt', 'gestor')
   const nomePrato = (id: string): string => ctx.pratos.get(id)?.nome ?? 'Prato apagado'
   const unidade = (id: string | null): string => e.unidades.find((u) => u.id === id)?.nome ?? ''
@@ -37,6 +40,7 @@ export function TelaHistorico() {
 
   return (
     <div className="pagina">
+      <a className="voltar so-celular" href="#/mais">Mais</a>
       <div className="cabecalho"><h1>Histórico</h1></div>
       <div className="barra">
         {gestao && <Segmentos rotulo="O que ver" valor={aba} opcoes={[['impressoes', 'Impressões'], ['aprovacoes', 'Aprovações'], ['alteracoes', 'Alterações'], ['ia', 'Leituras da IA']]} mudar={setAba} />}
@@ -49,27 +53,27 @@ export function TelaHistorico() {
       {!h && !erro && <p>Carregando…</p>}
       {h && aba === 'impressoes' && (!h.impressoes.length ? <p className="vazio">Nenhuma impressão ainda.</p> : (
         <div className="rolagem">
-          <table className="tabela-historico">
+          <table className="tabela-historico pilha-celular">
             <thead><tr><th scope="col">Quando</th><th scope="col">Prato</th><th scope="col">Etiqueta</th><th scope="col">Qtd.</th><th scope="col">Lote</th><th scope="col">Quem</th><th scope="col">Situação</th>{gestao && <th scope="col">Custo e preço</th>}<th /></tr></thead>
             <tbody>
-              {h.impressoes.map((r) => {
+              {h.impressoes.slice(0, limite).map((r) => {
                 const atual = info(r.pratoId)
                 const velha = atual && atual.assinatura !== r.assinatura
                 return (
                   <tr key={r.id} className={r.situacao === 'falhou' ? 'falhou' : ''}>
-                    <td>{dataHora(r.em)}</td>
-                    <td>
+                    <td data-rotulo="Quando">{dataHora(r.em)}</td>
+                    <td className="principal">
                       {r.prato} <span className="ajuda">versão {r.versao}</span>
                       {velha && <span className="selo-velha">desatualizada</span>}
                       {r.editados.length > 0 && <span className="ajuda"> editou {r.editados.map((k) => CAMPOS[k] ?? k).join(', ')}</span>}
                     </td>
-                    <td>{r.modelo.nome} <span className="ajuda">{FORMATO[r.formato]}</span></td>
-                    <td>{r.campos.copias}</td>
-                    <td>{r.campos.lote || '—'}</td>
-                    <td>{r.usuario}{r.unidadeId && e.unidades.length > 1 ? <span className="ajuda"> {unidade(r.unidadeId)}</span> : null}</td>
-                    <td>{SITUACAO[r.situacao]}</td>
-                    {gestao && <td>{brl(r.custo)} / {brl(r.preco)}</td>}
-                    <td>{atual && <a className="botao pequeno" href={`#/prato/${r.pratoId}/etiqueta/${r.id}`}>Reimprimir</a>}</td>
+                    <td data-rotulo="Etiqueta">{r.modelo.nome} <span className="ajuda">{FORMATO[r.formato]}</span></td>
+                    <td data-rotulo="Quantidade">{r.campos.copias}</td>
+                    <td data-rotulo="Lote">{r.campos.lote || '—'}</td>
+                    <td data-rotulo="Quem">{r.usuario}{r.unidadeId && e.unidades.length > 1 ? <span className="ajuda"> {unidade(r.unidadeId)}</span> : null}</td>
+                    <td data-rotulo="Situação">{SITUACAO[r.situacao]}</td>
+                    {gestao && <td data-rotulo="Custo e preço">{brl(r.custo)} / {brl(r.preco)}</td>}
+                    <td className="acao">{atual && <a className="botao pequeno" href={`#/prato/${r.pratoId}/etiqueta/${r.id}`}>Reimprimir</a>}</td>
                   </tr>
                 )
               })}
@@ -78,34 +82,40 @@ export function TelaHistorico() {
         </div>
       ))}
       {h && aba === 'aprovacoes' && (!h.versoes.length ? <p className="vazio">Nenhuma aprovação ainda.</p> : (
-        <table className="tabela-historico">
+        <table className="tabela-historico pilha-celular">
           <thead><tr><th scope="col">Quando</th><th scope="col">Prato</th><th scope="col">Versão</th><th scope="col">Aprovada por</th></tr></thead>
-          <tbody>{h.versoes.map((v) => <tr key={v.id}><td>{dataHora(v.aprovado_em)}</td><td><a href={`#/prato/${v.prato_id}/tabela`}>{nomePrato(v.prato_id)}</a></td><td>{v.numero}</td><td>{v.aprovado_por}</td></tr>)}</tbody>
+          <tbody>{h.versoes.slice(0, limite).map((v) => <tr key={v.id}><td data-rotulo="Quando">{dataHora(v.aprovado_em)}</td><td className="principal"><a href={`#/prato/${v.prato_id}/tabela`}>{nomePrato(v.prato_id)}</a></td><td data-rotulo="Versão">{v.numero}</td><td data-rotulo="Aprovada por">{v.aprovado_por}</td></tr>)}</tbody>
         </table>
       ))}
       {h && aba === 'alteracoes' && (!h.alteracoes.length ? <p className="vazio">Nenhuma alteração registrada.</p> : (
-        <table className="tabela-historico">
+        <table className="tabela-historico pilha-celular">
           <thead><tr><th scope="col">Quando</th><th scope="col">Quem</th><th scope="col">O quê</th></tr></thead>
-          <tbody>{h.alteracoes.map((x) => <tr key={x.id}><td>{dataHora(x.em)}</td><td>{x.usuario}</td><td>{x.acao}{descrever(x.detalhe)}</td></tr>)}</tbody>
+          <tbody>{h.alteracoes.slice(0, limite).map((x) => <tr key={x.id}><td data-rotulo="Quando">{dataHora(x.em)}</td><td data-rotulo="Quem">{x.usuario}</td><td className="principal">{x.acao}{descrever(x.detalhe)}</td></tr>)}</tbody>
         </table>
       ))}
       {h && aba === 'ia' && (!h.ia.length ? <p className="vazio">Nenhuma leitura por IA ainda.</p> : (
         <div className="rolagem">
-          <table className="tabela-historico">
+          <table className="tabela-historico pilha-celular">
             <thead><tr><th scope="col">Quando</th><th scope="col">O quê</th><th scope="col">Sobre</th><th scope="col">Pedido por</th><th scope="col">Situação</th><th /></tr></thead>
-            <tbody>{h.ia.map((x) => (
+            <tbody>{h.ia.slice(0, limite).map((x) => (
               <tr key={x.id}>
-                <td>{dataHora(x.em)}</td>
-                <td>{TIPO_IA[x.tipo]}</td>
-                <td>{x.tipo === 'rotulo' ? <a href={`#/ingrediente/${x.alvo}`}>{ctx.ingredientes.get(x.alvo)?.nome ?? 'Ingrediente apagado'}</a> : <a href={`#/prato/${x.alvo}`}>{nomePrato(x.alvo)}</a>}</td>
-                <td>{x.usuario}</td>
-                <td>{SITUACAO_IA[x.situacao]}{x.confirmado_por && <span className="ajuda"> por {x.confirmado_por}</span>}</td>
-                <td><button className="pequeno" onClick={() => setVendo(x.id)}>Ver</button></td>
+                <td data-rotulo="Quando">{dataHora(x.em)}</td>
+                <td data-rotulo="O quê">{TIPO_IA[x.tipo]}</td>
+                <td className="principal">{x.tipo === 'rotulo' ? <a href={`#/ingrediente/${x.alvo}`}>{ctx.ingredientes.get(x.alvo)?.nome ?? 'Ingrediente apagado'}</a> : <a href={`#/prato/${x.alvo}`}>{nomePrato(x.alvo)}</a>}</td>
+                <td data-rotulo="Pedido por">{x.usuario}</td>
+                <td data-rotulo="Situação">{SITUACAO_IA[x.situacao]}{x.confirmado_por && <span className="ajuda"> por {x.confirmado_por}</span>}</td>
+                <td className="acao"><button className="pequeno" onClick={() => setVendo(x.id)}>Ver</button></td>
               </tr>
             ))}</tbody>
           </table>
         </div>
       ))}
+      {h && (() => {
+        const total = { impressoes: h.impressoes.length, aprovacoes: h.versoes.length, alteracoes: h.alteracoes.length, ia: h.ia.length }[aba]
+        return total > limite && (
+          <p className="mais-linhas">Mostrando {limite} de {total}. <button onClick={() => setLimite(limite + 50)}>Mostrar mais {Math.min(50, total - limite)}</button></p>
+        )
+      })()}
       {vendo && <VerRegistro id={vendo} fechar={() => setVendo(null)} />}
     </div>
   )

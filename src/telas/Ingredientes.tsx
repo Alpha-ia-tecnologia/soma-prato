@@ -50,6 +50,7 @@ export function TelaIngredientes() {
   }
   return (
     <div className="pagina">
+      <a className="voltar so-celular" href="#/mais">Mais</a>
       <div className="cabecalho">
         <h1>Ingredientes</h1>
         {pode('rt') && <button className={novo ? '' : 'primario'} aria-expanded={novo || !todos.length} onClick={() => setNovo(!novo)}><Icone nome="mais_sinal" /> Novo ingrediente</button>}

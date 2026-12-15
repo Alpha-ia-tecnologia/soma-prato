@@ -147,7 +147,7 @@ function Moldura({ sair }: { sair: () => void }) {
   else if (secao === 'historico') tela = <TelaHistorico />
   else if (secao === 'impressao') tela = <TelaImpressao />
   else if (secao === 'relatorios') tela = <TelaRelatorios aba={rota[1]} />
-  else if (secao === 'ajustes') tela = <TelaAjustes />
+  else if (secao === 'ajustes') tela = <TelaAjustes grupo={rota[1]} />
   else if (secao === 'conta') tela = <TelaConta />
   else if (secao === 'mais') tela = <TelaMais sair={sair} />
   else tela = <TelaInicio />
