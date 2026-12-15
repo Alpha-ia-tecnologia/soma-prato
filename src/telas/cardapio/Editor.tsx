@@ -61,6 +61,8 @@ export function Editor({ id }: { id: string }) {
   const [c, setC] = useState<Cardapio | null>(null)
   const [salvando, setSalvando] = useState(false)
   const [medida, setMedida] = useState<{ k: number; cabe: boolean } | null>(null)
+  // No celular, editar e ver a prévia se alternam; no computador ficam lado a lado.
+  const [modo, setModo] = useState<'editar' | 'previa'>('previa')
   const rev = useRef(0)
   const fila = useRef<Cardapio | null>(null)
   const emVoo = useRef<Promise<void> | null>(null)
@@ -173,7 +175,10 @@ export function Editor({ id }: { id: string }) {
         </div>
       )}
 
-      <div className="editor-cardapio">
+      <div className="alternar-vista">
+        <Segmentos rotulo="Mostrar" valor={modo} opcoes={[['previa', 'Prévia'], ['editar', 'Editar']]} mudar={setModo} />
+      </div>
+      <div className={`editor-cardapio modo-${modo}`}>
         <div className="editor-controles">
           {e.recursos.criador && <AjusteIa c={c} mudar={mudar} />}
 

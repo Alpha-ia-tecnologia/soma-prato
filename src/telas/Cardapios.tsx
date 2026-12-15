@@ -15,7 +15,7 @@ import { PratosEFotos } from './cardapio/PratosEFotos.tsx'
 import { confirmarRegistro } from './prato/aplicar.ts'
 import { useGravador } from './prato/Entrada.tsx'
 
-export type Resumo = { publicado: { numero: number; em: string; por: string } | null; mudancas: Mudanca[]; pendentes: Pendente[] }
+export type Resumo = { publicado: { numero: number; em: string; por: string } | null; mudancas: Mudanca[]; pendentes: Pendente[]; pronto: CardapioPronto }
 
 /** Imagens no app passam pelo login. */
 export const urlArquivo = (id: string): string => `/api/arquivos/${id}`
@@ -75,20 +75,31 @@ function Lista() {
         </div>
       ) : (
         <ul className="lista-cardapios">
-          {lista.map((d) => (
-            <li key={d.dados.id}>
-              <a href={`#/cardapios/editar/${d.dados.id}`}>
-                <span className="lc-texto">
-                  <span className="lc-nome">{d.dados.nome}</span>
-                  <span className="lc-detalhe">{d.publicado ? `Versão ${d.publicado.numero} publicada em ${data(d.publicado.em)}` : 'Ainda não publicado'}</span>
-                  {d.mudancas.length > 0 && <span className="lc-aviso">{d.mudancas.length === 1 ? '1 prato mudou' : `${d.mudancas.length} pratos mudaram`} desde a publicação</span>}
-                  {d.pendentes.length > 0 && <span className="lc-aviso">{d.pendentes.length === 1 ? '1 prato ficou de fora' : `${d.pendentes.length} pratos ficaram de fora`}</span>}
-                </span>
-                <span className="lc-formato">{FORMATOS[d.dados.formato].nome}</span>
-                <Icone nome="seta" className="icone seta" />
-              </a>
-            </li>
-          ))}
+          {lista.map((d) => {
+            const f = FORMATOS[d.dados.formato]
+            const avisos = [
+              ...(d.mudancas.length ? [d.mudancas.length === 1 ? '1 prato mudou desde a publicação' : `${d.mudancas.length} pratos mudaram desde a publicação`] : []),
+              ...(d.pendentes.length ? [d.pendentes.length === 1 ? '1 prato ficou de fora' : `${d.pendentes.length} pratos ficaram de fora`] : []),
+            ]
+            return (
+              <li key={d.dados.id}>
+                <a href={`#/cardapios/editar/${d.dados.id}`}>
+                  <span className="lc-miniatura" aria-hidden="true">
+                    <span className={`lc-papel${f.h && f.w / f.h > 1.2 ? ' largo' : ''}`} style={{ aspectRatio: `${f.w} / ${f.h ?? Math.round(f.w * 1.6)}` }}>
+                      <Escala largura={f.w} altura={f.h}>
+                        <VistaCardapio c={d.pronto} urlImagem={urlArquivo} link={null} />
+                      </Escala>
+                    </span>
+                  </span>
+                  <span className="lc-texto">
+                    <span className="lc-nome">{d.dados.nome}</span>
+                    <span className="lc-detalhe">{f.nome}. {d.publicado ? `Versão ${d.publicado.numero} no ar desde ${data(d.publicado.em)}` : 'Ainda não publicado'}</span>
+                    {avisos.map((x) => <span key={x} className="lc-aviso">{x}</span>)}
+                  </span>
+                </a>
+              </li>
+            )
+          })}
         </ul>
       )}
     </>

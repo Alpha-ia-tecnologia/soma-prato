@@ -73,13 +73,14 @@ const ultimaVersao = (db: Banco, cardapioId: string): Promise<LinhaVersao | unde
   db.um<LinhaVersao>('SELECT * FROM cardapio_versoes WHERE cardapio_id = ? ORDER BY numero DESC LIMIT 1', cardapioId)
 
 /** Situação de um cardápio para a lista e o editor: o que mudou desde a última publicação (RF-79). */
-async function resumo(db: Banco, c: Cardapio, f: Fontes, base?: Base): Promise<{ publicado: { numero: number; em: string; por: string } | null; mudancas: ReturnType<typeof mudancas>; pendentes: CardapioPronto['pendentes'] }> {
+async function resumo(db: Banco, c: Cardapio, f: Fontes, base?: Base): Promise<{ publicado: { numero: number; em: string; por: string } | null; mudancas: ReturnType<typeof mudancas>; pendentes: CardapioPronto['pendentes']; pronto: CardapioPronto }> {
   const atual = await pronto(db, c, f, base)
   const v = await ultimaVersao(db, c.id)
   return {
     publicado: v ? { numero: v.numero, em: v.publicado_em, por: v.publicado_por } : null,
     mudancas: v ? mudancas(json<CardapioPronto>(v.snapshot), atual) : [],
     pendentes: atual.pendentes,
+    pronto: atual,
   }
 }
 
@@ -209,7 +210,7 @@ export function rotasCardapio(app: Hono<Vars>, db: Banco, o: OpcoesCardapio, fer
     if (!d) throw new Erro(404, 'Cardápio não encontrado.')
     const f = await fontesDe(db)
     const versoes = await db.todos('SELECT id, numero, publicado_por, publicado_em FROM cardapio_versoes WHERE cardapio_id = ? ORDER BY numero DESC', d.dados.id)
-    return c.json({ doc: d, pronto: await pronto(db, d.dados, f), ...(await resumo(db, d.dados, f)), versoes, elegiveis: pratosElegiveis(f).map((p) => ({ id: p.id, nome: p.nome })) })
+    return c.json({ doc: d, ...(await resumo(db, d.dados, f)), versoes, elegiveis: pratosElegiveis(f).map((p) => ({ id: p.id, nome: p.nome })) })
   })
 
   app.put('/api/cardapios/:id', async (c) => {
@@ -231,7 +232,7 @@ export function rotasCardapio(app: Hono<Vars>, db: Banco, o: OpcoesCardapio, fer
     if (!d) throw new Erro(409, 'Alguém salvou este cardápio antes de você.', atual)
     if (!atual) await auditar(db, u.nome, 'criou cardápio', dados.id, { nome: dados.nome })
     const f = await fontesDe(db)
-    return c.json({ doc: d, pronto: await pronto(db, d.dados, f), ...(await resumo(db, d.dados, f)) })
+    return c.json({ doc: d, ...(await resumo(db, d.dados, f)) })
   })
 
   app.post('/api/cardapios/:id/publicar', async (c) => {
