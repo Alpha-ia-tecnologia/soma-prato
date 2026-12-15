@@ -62,8 +62,10 @@ if (dev) {
   const dist = `${raiz}dist`
   if (!existsSync(dist)) throw new Error('Rode "npm run build" antes de "npm start".')
   const indice = readFileSync(`${dist}/index.html`, 'utf8')
-  app.use('/*', serveStatic({ root: relative(process.cwd(), dist) || '.' }))
-  app.get('*', (c) => c.html(indice))
+  // A página sempre é buscada de novo (o WebView do celular guardava a antiga); os arquivos em /assets têm o hash no nome e podem ficar guardados.
+  const guardar = (caminho: string): string => (caminho.includes('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache')
+  app.use('/*', serveStatic({ root: relative(process.cwd(), dist) || '.', onFound: (caminho, c) => { c.header('Cache-Control', guardar(caminho)) } }))
+  app.get('*', (c) => { c.header('Cache-Control', 'no-cache'); return c.html(indice) })
 }
 
 const servidor = serve({ fetch: app.fetch, port: porta, hostname: process.env.HOST ?? '0.0.0.0' }, (i) => {
