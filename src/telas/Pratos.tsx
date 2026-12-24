@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { numero } from '../../shared/arredondar.ts'
 import { PRATO_PRONTO } from '../../shared/norma.ts'
-import { novoPrato, type Prato } from '../../shared/tipos.ts'
+import { EDITA_FICHA, novoPrato, type Prato } from '../../shared/tipos.ts'
 import { ir } from '../App.tsx'
 import type { Situacao } from '../../shared/analise.ts'
 import { useApp, type InfoPrato } from '../estado.tsx'
@@ -34,10 +34,10 @@ const GRUPOS: { id: Situacao; titulo: string; filtro: string }[] = [
 ]
 
 /** O que a pessoa faz em seguida nesta ficha, pelo perfil dela. */
-function proximaAcao(i: InfoPrato, rt: boolean): { nome: string; passo: string } {
+function proximaAcao(i: InfoPrato, edita: boolean, rt: boolean): { nome: string; passo: string } {
   if (i.situacao === 'imprimir') return { nome: 'Imprimir', passo: 'etiqueta' }
-  if (!rt) return { nome: 'Abrir', passo: '' }
-  return i.situacao === 'aprovar' ? { nome: 'Revisar', passo: 'tabela' } : { nome: 'Responder', passo: '' }
+  if (i.situacao === 'aprovar' && rt) return { nome: 'Revisar', passo: 'tabela' }
+  return { nome: i.situacao === 'completar' && edita ? 'Responder' : 'Abrir', passo: '' }
 }
 
 export function TelaPratos({ aba }: { aba?: string }) {
@@ -46,6 +46,7 @@ export function TelaPratos({ aba }: { aba?: string }) {
   const [filtro, setFiltro] = useState<Filtro>('todas')
   const preparos = aba === 'preparos'
   const operador = !pode('rt', 'gestor', 'admin')
+  const edita = pode(...EDITA_FICHA)
   const doTipo = e.pratos.map((d) => d.dados).filter((p) => !p.arquivado && (p.tipo === 'preparo') === preparos)
   const lista = doTipo.filter((p) => semAcento(p.nome).includes(semAcento(busca))).sort((x, y) => x.nome.localeCompare(y.nome, 'pt-BR'))
   const conta = (s: Situacao): number => lista.filter((p) => info(p.id)?.situacao === s).length
@@ -61,7 +62,7 @@ export function TelaPratos({ aba }: { aba?: string }) {
     <div className="pagina">
       <div className="cabecalho">
         <h1>{preparos ? 'Preparações próprias' : 'Fichas técnicas'}</h1>
-        {pode('rt') && <button className="primario" onClick={criar}><Icone nome="mais_sinal" /> {preparos ? 'Nova preparação' : 'Nova ficha'}</button>}
+        {edita && <button className="primario" onClick={criar}><Icone nome="mais_sinal" /> {preparos ? 'Nova preparação' : 'Nova ficha'}</button>}
       </div>
       {!operador && (
         <nav className="abas abas-tipo" aria-label="Tipo de ficha">
@@ -85,7 +86,7 @@ export function TelaPratos({ aba }: { aba?: string }) {
       {!lista.length && (
         <div className="vazio">
           <p>{busca ? `Nada com "${busca}".` : preparos ? 'Nenhuma preparação ainda.' : 'Nenhuma ficha ainda.'}</p>
-          {pode('rt') && !busca && <button className="primario" onClick={criar}>{preparos ? 'Cadastrar a primeira preparação' : 'Criar a primeira ficha'}</button>}
+          {edita && !busca && <button className="primario" onClick={criar}>{preparos ? 'Cadastrar a primeira preparação' : 'Criar a primeira ficha'}</button>}
         </div>
       )}
 
@@ -114,7 +115,7 @@ function LinhaPrato({ p }: { p: Prato }) {
   const preco = i.analise.custo.praticado ?? i.analise.custo.sugerido
   const preparo = p.tipo === 'preparo'
   const n = contarPerguntas(i)
-  const acao = preparo ? { nome: pode('rt') && n ? 'Responder' : 'Abrir', passo: '' } : proximaAcao(i, pode('rt'))
+  const acao = preparo ? { nome: pode(...EDITA_FICHA) && n ? 'Responder' : 'Abrir', passo: '' } : proximaAcao(i, pode(...EDITA_FICHA), pode('rt'))
   const texto = preparo ? (n ? `${n} ${n === 1 ? 'pergunta' : 'perguntas'} para fechar` : i.analise.receita.pesoFinal ? `Rende ${numero(i.analise.receita.pesoFinal)} ${p.estado === 'liquido' ? 'ml' : 'g'}` : 'Coloque os ingredientes') : frase(i)
   return (
     <li className={`linha-prato ${preparo && !n ? 'imprimir' : i.situacao}`}>

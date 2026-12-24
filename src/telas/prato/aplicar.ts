@@ -2,7 +2,7 @@ import type { Sugestao } from '../../../shared/busca.ts'
 import { converterMedida, type Conversao } from '../../../shared/medidas.ts'
 import type { Contexto, Ingrediente, Item, PrecoCompra, Prato, Unidade } from '../../../shared/tipos.ts'
 import { api } from '../../api.ts'
-import type { Doc, EstadoServidor } from '../../estado.tsx'
+import type { Doc, Estado } from '../../estado.tsx'
 import { hoje } from './Perguntas.tsx'
 
 /** Item como o servidor devolve: a leitura da IA, a conversão de medida e as sugestões da base. */
@@ -42,7 +42,7 @@ export function rascunhoDe(i: ItemLido, n: number): Rascunho {
 }
 
 /** Passa para a base: um alimento da TACO vira ingrediente da casa na hora. */
-export async function resolver(e: Escolhido, ctx: Contexto, definir: (f: (s: EstadoServidor) => EstadoServidor) => void): Promise<{ tipo: 'ingrediente' | 'preparo'; id: string; ing: Ingrediente | null }> {
+export async function resolver(e: Escolhido, ctx: Contexto, definir: (f: (s: Estado) => Estado) => void): Promise<{ tipo: 'ingrediente' | 'preparo'; id: string; ing: Ingrediente | null }> {
   if (e.tipo === 'preparo') return { tipo: 'preparo', id: e.id, ing: null }
   if (e.tipo === 'ingrediente') return { tipo: 'ingrediente', id: e.id, ing: ctx.ingredientes.get(e.id) ?? null }
   const d = await api<Doc<Ingrediente>>('POST', '/api/ingredientes/taco', { tacoId: Number(e.id) })

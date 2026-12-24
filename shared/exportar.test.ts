@@ -12,7 +12,7 @@ test('xlsx gravado pelo app é lido de volta, com números e texto especial', ()
     { nome: 'Custo: salmão/arroz', linhas: [['Item', 'Custo (R$)'], ['Salmão <fresco> & "limpo"', 12.5], ['Total', 14.25]], negrito: [2] },
     { nome: 'Custo: salmão/arroz', linhas: [['outra aba']] },
   ])
-  assert.deepEqual(lerXlsx(bytes), [['Item', 'Custo (R$)'], ['Salmão <fresco> & "limpo"', '12.5'], ['Total', '14.25']])
+  assert.deepEqual(lerXlsx(bytes), [['Item', 'Custo (R$)'], ['Salmão <fresco> & "limpo"', '12,5'], ['Total', '14,25']])
   const wb = strFromU8(unzipSync(bytes)['xl/workbook.xml']!)
   assert.match(wb, /name="Custo  salmão arroz"/)
   assert.match(wb, /name="Custo  salmão arroz \(2\)"/)

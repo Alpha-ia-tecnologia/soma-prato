@@ -1,11 +1,11 @@
 import { useState } from 'react'
-import { numero } from '../../../shared/arredondar.ts'
+import { lerNumero, numero } from '../../../shared/arredondar.ts'
 import type { FaltaPrato } from '../../../shared/analise.ts'
 import type { Falta } from '../../../shared/calculo.ts'
 import { nomeAlergenico, nomeNutriente } from '../../../shared/norma.ts'
-import { UNIDADES, type ChaveComposicao, type Ingrediente, type Prato, type Unidade } from '../../../shared/tipos.ts'
+import { MEXE_NO_PRECO, unidadeGrande, UNIDADES, type ChaveComposicao, type Ingrediente, type Prato, type Unidade } from '../../../shared/tipos.ts'
 import { useApp } from '../../estado.tsx'
-import { lerNumero, Numero } from '../../ui.tsx'
+import { Numero } from '../../ui.tsx'
 
 export const hoje = (): string => new Date().toLocaleDateString('sv-SE')
 
@@ -81,7 +81,7 @@ export function PerguntaIngrediente({ ing, faltas, editar, naPropriaPagina }: { 
             {nutrientes.map((k) => (
               <label key={k}>
                 <span>{nomeNutriente(k)}</span>
-                {editar ? <Numero valor={ing.composicao[k as ChaveComposicao]?.v ?? null} mudar={(v) => v !== null && muda((x) => { x.composicao[k as ChaveComposicao] = { v, fonte, estimado: false } })} sufixo={k === 'sodio' ? 'mg' : 'g'} falta rotulo={nomeNutriente(k)} /> : <span className="falta-texto">não informado</span>}
+                {editar ? <Numero semMilhar={k !== 'sodio'} valor={ing.composicao[k as ChaveComposicao]?.v ?? null} mudar={(v) => v !== null && muda((x) => { x.composicao[k as ChaveComposicao] = { v, fonte, estimado: false } })} sufixo={k === 'sodio' ? 'mg' : 'g'} falta rotulo={nomeNutriente(k)} /> : <span className="falta-texto">não informado</span>}
               </label>
             ))}
           </div>
@@ -91,7 +91,7 @@ export function PerguntaIngrediente({ ing, faltas, editar, naPropriaPagina }: { 
       {tipos.has('densidade') && (
         <div className="sub em-linha">
           <span>Quanto pesa 1 ml?</span>
-          {editar && <Numero valor={ing.densidade} mudar={(v) => muda((x) => { x.densidade = v || null })} sufixo="g" rotulo="Gramas por ml" falta />}
+          {editar && <Numero semMilhar valor={ing.densidade} mudar={(v) => muda((x) => { x.densidade = v || null })} sufixo="g" rotulo="Gramas por ml" falta />}
           <span className="ajuda">Água e leite: 1,0. Óleo: 0,92. Mel: 1,4.</span>
         </div>
       )}
@@ -124,9 +124,9 @@ export function PerguntaIngrediente({ ing, faltas, editar, naPropriaPagina }: { 
 export function PerguntaPreco({ ing }: { ing: Ingrediente }) {
   const { salvarIngrediente, pode } = useApp()
   const [f, setF] = useState({ valor: '', tamanho: '1', unidade: 'kg' as Unidade, fornecedor: '' })
-  if (!pode('rt', 'gestor')) return null
+  if (!pode(...MEXE_NO_PRECO)) return null
   const valor = lerNumero(f.valor)
-  const tamanho = lerNumero(f.tamanho)
+  const tamanho = lerNumero(f.tamanho, unidadeGrande(f.unidade))
   const ok = typeof valor === 'number' && typeof tamanho === 'number' && tamanho > 0
   return (
     <form className="sub em-linha preco-rapido" onSubmit={(ev) => {

@@ -1,5 +1,7 @@
 import { strFromU8, unzipSync } from 'fflate'
 import { normalizar } from './busca.ts'
+import { converterMedida } from './medidas.ts'
+import { unidadeGrande } from './tipos.ts'
 
 /**
  * Leitura de planilhas (xlsx e csv) e de documentos Word sem IA: o texto é extraído aqui, no navegador.
@@ -10,8 +12,12 @@ const entidades = (s: string): string =>
 
 const indiceColuna = (letras: string): number => [...letras].reduce((n, c) => n * 26 + c.charCodeAt(0) - 64, 0) - 1
 
-/** Primeira aba de um .xlsx, como linhas de texto. */
-export function lerXlsx(bytes: Uint8Array): string[][] {
+/** O arquivo guarda 0,125 como "0.125" e 0,012 como "1.2E-2". Aqui o número volta a ter vírgula, como no Excel, para não parecer milhar. */
+const numeroDaCelula = (bruto: string): string =>
+  bruto.trim() && Number.isFinite(Number(bruto)) ? Number(bruto).toLocaleString('pt-BR', { maximumFractionDigits: 10, useGrouping: false }) : bruto
+
+/** Primeira aba de um .xlsx, como linhas de texto. `celula` diz como escrever o número guardado no arquivo. */
+export function lerXlsx(bytes: Uint8Array, celula: (bruto: string) => string = numeroDaCelula): string[][] {
   const zip = unzipSync(bytes)
   const arq = (n: string): string | null => (zip[n] ? strFromU8(zip[n]) : null)
   const compartilhadas = [...(arq('xl/sharedStrings.xml') ?? '').matchAll(/<si>([\s\S]*?)<\/si>/g)].map((m) =>
@@ -31,7 +37,7 @@ export function lerXlsx(bytes: Uint8Array): string[][] {
       if (tipo === 'inlineStr') v = entidades([...corpo.matchAll(/<t[^>]*>([\s\S]*?)<\/t>/g)].map((t) => t[1]).join(''))
       else {
         const bruto = corpo.match(/<v>([\s\S]*?)<\/v>/)?.[1] ?? ''
-        v = tipo === 's' ? (compartilhadas[+bruto] ?? '') : entidades(bruto)
+        v = tipo === 's' ? (compartilhadas[+bruto] ?? '') : !tipo || tipo === 'n' ? celula(bruto) : entidades(bruto)
       }
       while (linha.length < col) linha.push('')
       linha[col] = v.trim()
@@ -101,29 +107,38 @@ export function sugerirMapeamento(cab: string[]): Mapeamento | null {
   return { produto, qtd, unidade, preco }
 }
 
-/** "1.234,5" ou "1,5" ou "1.5" → número. Texto sem número → null. */
-export function numeroBR(s: string): number | null {
+/** "1.234,5" ou "1,5" ou "1.5" → número. Texto sem número → null. `semMilhar`: em kg e litro, "1.250" é 1,25, como em `lerNumero`. */
+export function numeroBR(s: string, semMilhar = false): number | null {
   const m = s.replace(/r\$\s*/i, '').trim().match(/^-?[\d.,]+/)
   if (!m) return null
   let t = m[0]
   if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.')
-  else if (/^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, '')
+  else if (!semMilhar && /^[1-9]\d{0,2}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, '')
   const v = Number(t)
   return Number.isFinite(v) ? v : null
 }
 
 export type LinhaPlanilha = { produto: string; qtd: number | null; unidade: string; preco: number | null; texto: string }
 
-/** Linhas de dados conforme o mapeamento; "150 g" numa coluna só também funciona. */
-export function aplicarMapeamento(linhas: string[][], m: Mapeamento): LinhaPlanilha[] {
+/** "Peso (kg)" → "kg". Sem unidade no título, ou com mais de uma, não decide nada. */
+function unidadeDoTitulo(titulo: string): string {
+  const u = [...new Set(normalizar(titulo).split(' ').filter((t) => ['kg', 'g', 'mg', 'ml', 'l'].includes(t)))]
+  return u.length === 1 ? u[0]! : ''
+}
+
+/** Linhas de dados conforme o mapeamento; "150 g" numa coluna só também funciona, e a unidade pode estar só no título da quantidade. */
+export function aplicarMapeamento(linhas: string[][], m: Mapeamento, cab: string[] = []): LinhaPlanilha[] {
+  const doTitulo = m.qtd === null ? '' : unidadeDoTitulo(cab[m.qtd] ?? '')
   return linhas.map((l) => {
     const qtdTexto = m.qtd === null ? '' : (l[m.qtd] ?? '')
-    const qtd = numeroBR(qtdTexto)
     const resto = qtdTexto.replace(/^[\s\d.,]+/, '').trim()
+    const escrita = (m.unidade === null ? '' : (l[m.unidade] ?? '')).trim() || resto
+    const medida = converterMedida(1, escrita || doTitulo)
+    const qtd = numeroBR(qtdTexto, medida !== null && unidadeGrande(medida.unidade))
     return {
       produto: (l[m.produto] ?? '').trim(),
       qtd,
-      unidade: (m.unidade === null ? '' : (l[m.unidade] ?? '')).trim() || resto,
+      unidade: escrita || (qtd === null ? '' : doTitulo),
       preco: m.preco === null ? null : numeroBR(l[m.preco] ?? ''),
       texto: l.filter(Boolean).join(' | '),
     }

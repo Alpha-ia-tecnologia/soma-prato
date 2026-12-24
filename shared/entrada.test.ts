@@ -77,6 +77,39 @@ test('planilhas: csv com ponto e vírgula, xlsx e mapeamento lembrado pelo cabe�
   assert.equal(textoDoDocx(docx), 'Pudim\n395 g de leite condensado')
 })
 
+test('xlsx: célula numérica com três casas não vira milhar', () => {
+  const n = (ref: string, v: string, resto = ''): string => `<c r="${ref}"${resto}><v>${v}</v></c>`
+  const t = (ref: string, v: string): string => `<c r="${ref}" t="inlineStr"><is><t>${v}</t></is></c>`
+  const linha = (i: number, nome: string, qtd: string, un: string, preco: string): string => `<row r="${i}">${t(`A${i}`, nome)}${n(`B${i}`, qtd, ' s="2" t="n"')}${t(`C${i}`, un)}${n(`D${i}`, preco)}</row>`
+  const xlsx = zipSync({
+    'xl/worksheets/sheet1.xml': strToU8(`<worksheet><sheetData><row r="1">${t('A1', 'Produto')}${t('B1', 'Qtd')}${t('C1', 'Unidade')}${t('D1', 'Preço')}</row>${
+      linha(2, 'Arroz', '0.125', 'kg', '1.125')}${linha(3, 'Farinha', '1500', 'g', '6.755')}${linha(4, 'Fermento', '1.2E-2', 'kg', '3.3000000000000003')}</sheetData></worksheet>`),
+  })
+  const [cab, ...dados] = lerXlsx(xlsx)
+  const l = aplicarMapeamento(dados, sugerirMapeamento(cab!)!)
+  assert.deepEqual(l.map((x) => [x.produto, x.qtd, x.unidade, x.preco]), [['Arroz', 0.125, 'kg', 1.125], ['Farinha', 1500, 'g', 6.755], ['Fermento', 0.012, 'kg', 3.3]])
+  // A conferência mostra a linha como a pessoa a vê no Excel.
+  assert.equal(l[0]!.texto, 'Arroz | 0,125 | kg | 1,125')
+})
+
+test('planilha com número em texto: zero à esquerda é decimal, e "1.250" em kg ou litro é 1,25', () => {
+  assert.equal(numeroBR('0.125'), 0.125)
+  const m = { produto: 0, qtd: 1, unidade: 2, preco: 3 }
+  const l = aplicarMapeamento([['Carne', '1.250', 'kg', '1.250'], ['Leite', '1.250 L', '', ''], ['Farinha', '1.250', 'g', '']], m)
+  assert.deepEqual(l.map((x) => [x.qtd, x.unidade, x.preco]), [[1.25, 'kg', 1250], [1.25, 'L', null], [1250, 'g', null]])
+})
+
+test('sem coluna de unidade, vale a que está no título da quantidade', () => {
+  const ler = (titulo: string, ...celulas: string[]) => aplicarMapeamento(celulas.map((c) => ['Arroz', c]), { produto: 0, qtd: 1, unidade: null, preco: null }, ['Produto', titulo]).map((x) => [x.qtd, x.unidade])
+  assert.deepEqual(ler('Peso (kg)', '0,125', '1.250'), [[0.125, 'kg'], [1.25, 'kg']])
+  // A unidade escrita na célula manda mais que a do título.
+  assert.deepEqual(ler('Peso (kg)', '150 g'), [[150, 'g']])
+  assert.deepEqual(ler('Quantidade em ml', '200'), [[200, 'ml']])
+  // Título sem unidade, ou com mais de uma, não decide nada.
+  assert.deepEqual(ler('Quantidade', '200'), [[200, '']])
+  assert.deepEqual(ler('Peso (g/ml)', '200'), [[200, '']])
+})
+
 test('estado da Zebra pelo ~HS e ajuste do ZPL', () => {
   const ok = '\x02030,0,0,0640,000,0,0,0,000,0,0,0\x03\r\n\x02001,0,0,0,1,2,6,0,00000000,1,000\x03\r\n\x021234,0\x03\r\n'
   const e = lerHS(ok)!

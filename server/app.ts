@@ -2,9 +2,10 @@ import { randomUUID } from 'node:crypto'
 import { Hono } from 'hono'
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
 import { z } from 'zod'
+import type { Analise } from '../shared/analise.ts'
 import { PARAMETROS_PADRAO } from '../shared/norma.ts'
 import { ingredienteDaTaco } from '../shared/taco.ts'
-import { CamposZ, IngredienteZ, ModeloZ, PERFIS, PratoZ, type Ingrediente, type Perfil, type Prato } from '../shared/tipos.ts'
+import { CamposZ, EDITA_FICHA, IngredienteZ, MEXE_NO_PRECO, ModeloZ, PERFIS, PratoZ, type Ingrediente, type Perfil, type Prato } from '../shared/tipos.ts'
 import { entrar, hashSenha, sair, tem, usuarioDaSessao, usuarioDe, type Usuario } from './auth.ts'
 import { corpo, Erro, exigir, type Vars } from './http.ts'
 import { agora, auditar, gravarConfig, gravarDoc, json, lerDoc, lerDocs, transacao, type Banco } from './db.ts'
@@ -26,9 +27,28 @@ const mudou = (a: object, b: object): string[] => {
 }
 
 /** O operador não vê custo nem preço. */
+const veCusto = (u: Usuario): boolean => tem(u, 'admin', 'rt', 'gestor')
 function paraPerfil<T extends Ingrediente | Prato>(u: Usuario, d: T): T {
-  if (tem(u, 'admin', 'rt', 'gestor')) return d
+  if (veCusto(u)) return d
   return ('precos' in d ? { ...d, precos: [] } : { ...d, preco: { cmvAlvo: null, extras: [], praticado: null, concorrentes: [] } }) as T
+}
+/** O registro da impressão guarda o custo e o preço daquele dia. */
+function registroPara(u: Usuario, registro: string): object {
+  const r = json<Record<string, unknown>>(registro)
+  if (veCusto(u)) return r
+  const { custo: _custo, preco: _preco, ...resto } = r
+  return resto
+}
+type SnapshotVersao = { prato: Prato; analise: Omit<Analise, 'custo'>; ingredientes?: Ingrediente[] }
+/** A versão aprovada guarda os preços de compra e o custo de cada linha da receita. */
+function snapshotPara(u: Usuario, s: SnapshotVersao): object {
+  if (veCusto(u)) return s
+  const r = s.analise.receita
+  return {
+    prato: paraPerfil(u, s.prato),
+    analise: { ...s.analise, receita: { ...r, custo: null, linhas: r.linhas.map((l) => ({ ...l, custo: null })) } },
+    ingredientes: s.ingredientes?.map((i) => paraPerfil(u, i)),
+  }
 }
 const cookie = { httpOnly: true, sameSite: 'Strict', path: '/', maxAge: 30 * 86400 } as const
 
@@ -114,13 +134,13 @@ export function criarApp(db: Banco, opcoes: Opcoes = {}): Hono<Vars> {
       ingredientes: (await lerDocs<Ingrediente>(db, 'ingrediente')).map((d) => ({ ...d, dados: paraPerfil(u, d.dados) })),
       pratos: (await lerDocs<Prato>(db, 'prato')).map((d) => ({ ...d, dados: paraPerfil(u, d.dados) })),
       aprovacoes: await aprovacoes(db),
-      ultimasImpressoes: Object.fromEntries(ultimas.map((r) => [r.prato_id, json<object>(r.registro)])),
+      ultimasImpressoes: Object.fromEntries(ultimas.map((r) => [r.prato_id, registroPara(u, r.registro)])),
       recursos: { ia: Boolean(leitor), transcricao: Boolean(transcrever), criador: Boolean(criador), ilustracao: Boolean(ilustrador) },
       impressoras: await impressoras(db),
       estadoImpressoras: await estadoImpressoras(db),
-      mapeamentos: tem(u, 'rt') ? await mapeamentos(db) : {},
+      mapeamentos: tem(u, ...EDITA_FICHA) ? await mapeamentos(db) : {},
       // O operador não vê preço.
-      validacoes: tem(u, 'admin', 'rt', 'gestor') ? await validacoes(db) : {},
+      validacoes: veCusto(u) ? await validacoes(db) : {},
       vitrine: await vitrines(db),
       identidade: await identidade(db),
     })
@@ -133,7 +153,7 @@ export function criarApp(db: Banco, opcoes: Opcoes = {}): Hono<Vars> {
   })
 
   app.post('/api/ingredientes/taco', async (c) => {
-    exigir(c.get('u'), 'rt')
+    exigir(c.get('u'), ...EDITA_FICHA)
     const { tacoId } = await corpo(c, z.object({ tacoId: z.number().int() }))
     const linha = TACO.find((l) => l[0] === tacoId)
     if (!linha) throw new Erro(404, 'Alimento não encontrado na TACO.')
@@ -146,12 +166,12 @@ export function criarApp(db: Banco, opcoes: Opcoes = {}): Hono<Vars> {
 
   app.put('/api/ingredientes/:id', async (c) => {
     const u = c.get('u')
-    exigir(u, 'rt', 'gestor')
+    exigir(u, ...MEXE_NO_PRECO)
     const { dados, rev } = await corpo(c, z.object({ dados: IngredienteZ, rev: z.number().int() }))
     if (dados.id !== c.req.param('id')) throw new Erro(400, 'Identificador não confere.')
     const atual = await lerDoc<Ingrediente>(db, 'ingrediente', dados.id)
     const campos = atual ? mudou(atual.dados, dados) : Object.keys(dados)
-    if (!tem(u, 'rt') && campos.some((k) => k !== 'precos')) throw new Erro(403, 'Seu perfil só pode mudar os preços.')
+    if (!tem(u, ...EDITA_FICHA) && campos.some((k) => k !== 'precos')) throw new Erro(403, 'Seu perfil só pode mudar os preços.')
     const d = await gravarDoc(db, 'ingrediente', dados, rev, u.nome)
     if (!d) throw new Erro(409, 'Alguém salvou este ingrediente antes de você.', atual)
     await auditar(db, u.nome, atual ? 'alterou ingrediente' : 'criou ingrediente', dados.id, { nome: dados.nome, campos })
@@ -160,12 +180,15 @@ export function criarApp(db: Banco, opcoes: Opcoes = {}): Hono<Vars> {
 
   app.put('/api/pratos/:id', async (c) => {
     const u = c.get('u')
-    exigir(u, 'rt', 'gestor')
+    exigir(u, ...MEXE_NO_PRECO)
     const { dados, rev } = await corpo(c, z.object({ dados: PratoZ, rev: z.number().int() }))
     if (dados.id !== c.req.param('id')) throw new Erro(400, 'Identificador não confere.')
     const atual = await lerDoc<Prato>(db, 'prato', dados.id)
     const campos = atual ? mudou(atual.dados, dados) : Object.keys(dados)
-    if (!tem(u, 'rt') && campos.some((k) => k !== 'preco')) throw new Erro(403, 'Seu perfil só pode mudar o preço.')
+    // Antes dos perfis: numa cópia velha, a mudança de outra pessoa pareceria ser de quem está salvando.
+    if (rev !== (atual?.rev ?? 0)) throw new Erro(409, 'Alguém salvou este prato antes de você.', atual)
+    if (!tem(u, ...EDITA_FICHA) && campos.some((k) => k !== 'preco')) throw new Erro(403, 'Seu perfil só pode mudar o preço.')
+    if (!tem(u, 'rt') && JSON.stringify(dados.ajustes) !== JSON.stringify(atual?.dados.ajustes ?? [])) throw new Erro(403, 'Só o RT ajusta os valores da tabela.')
     // Quem fez um ajuste ou uma declaração é sempre quem salvou: o navegador não decide a autoria.
     const antes = (atual?.dados.ajustes ?? []).map((a) => JSON.stringify(a))
     for (const a of dados.ajustes) if (!antes.includes(JSON.stringify(a))) { a.por = u.nome; a.em = agora() }
@@ -203,7 +226,7 @@ export function criarApp(db: Banco, opcoes: Opcoes = {}): Hono<Vars> {
   app.get('/api/versoes/:id', async (c) => {
     const r = await db.um<{ snapshot: string }>('SELECT * FROM versoes WHERE id = ?', c.req.param('id'))
     if (!r) throw new Erro(404, 'Versão não encontrada.')
-    return c.json({ ...r, snapshot: json(r.snapshot) })
+    return c.json({ ...r, snapshot: snapshotPara(c.get('u'), json<SnapshotVersao>(r.snapshot)) })
   })
 
   const RegistroZ = z.object({
@@ -214,7 +237,7 @@ export function criarApp(db: Banco, opcoes: Opcoes = {}): Hono<Vars> {
   })
   app.post('/api/impressoes', async (c) => {
     const u = c.get('u')
-    exigir(u, 'operador', 'rt')
+    exigir(u, 'operador', ...EDITA_FICHA)
     const r = await corpo(c, RegistroZ)
     const s = await analiseServidor(db, r.pratoId)
     const ap = (await aprovacoes(db))[r.pratoId]
@@ -254,8 +277,8 @@ export function criarApp(db: Banco, opcoes: Opcoes = {}): Hono<Vars> {
     const onde = prato ? 'WHERE prato_id = ?' : ''
     const args = prato ? [prato] : []
     const impressoes = (await db.todos<{ id: string; registro: string; situacao: string; usuario: string; unidade_id: string | null }>(`SELECT * FROM impressoes ${onde} ORDER BY em DESC LIMIT 300`, ...args))
-      .filter((r) => tem(u, 'admin', 'rt', 'gestor') || !u.unidades.length || !r.unidade_id || u.unidades.includes(r.unidade_id))
-      .map((r) => ({ ...json<object>(r.registro), id: r.id, situacao: r.situacao, usuario: r.usuario }))
+      .filter((r) => veCusto(u) || !u.unidades.length || !r.unidade_id || u.unidades.includes(r.unidade_id))
+      .map((r) => ({ ...registroPara(u, r.registro), id: r.id, situacao: r.situacao, usuario: r.usuario }))
     const versoes = await db.todos(`SELECT id, prato_id, numero, aprovado_por, aprovado_em FROM versoes ${onde} ORDER BY aprovado_em DESC LIMIT 300`, ...args)
     const alteracoes = tem(u, 'admin', 'rt', 'gestor') ? await db.todos(`SELECT * FROM auditoria ${prato ? 'WHERE alvo = ?' : ''} ORDER BY id DESC LIMIT 300`, ...args) : []
     const ia = tem(u, 'admin', 'rt', 'gestor')

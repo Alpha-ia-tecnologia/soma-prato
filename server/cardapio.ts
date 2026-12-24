@@ -6,7 +6,7 @@ import { numero } from '../shared/arredondar.ts'
 import { NOME_LUPA } from '../shared/advertencias.ts'
 import {
   barrarAlegacao, CardapioZ, FORMATOS, IDENTIDADE_PADRAO, IdentidadeZ, LAYOUT_PADRAO, LayoutZ, itemPronto, montarCardapio, mudancas, nomesAlergenicos,
-  pratosElegiveis, TIPOS_CARDAPIO, type Cardapio, type CardapioPronto, type Fontes, type Identidade, type Layout, type Mostrar, type Validacao,
+  pratosElegiveis, TIPOS_CARDAPIO, type Cardapio, type CardapioPronto, type Fontes, type Identidade, type ItemPronto, type Layout, type Mostrar, type Validacao,
   type VersaoAprovada, type Vitrine,
 } from '../shared/cardapio.ts'
 import type { Prato } from '../shared/tipos.ts'
@@ -72,6 +72,9 @@ type LinhaVersao = { id: string; cardapio_id: string; numero: number; snapshot: 
 const ultimaVersao = (db: Banco, cardapioId: string): Promise<LinhaVersao | undefined> =>
   db.um<LinhaVersao>('SELECT * FROM cardapio_versoes WHERE cardapio_id = ? ORDER BY numero DESC LIMIT 1', cardapioId)
 
+const itensDe = (p: CardapioPronto): ItemPronto[] => p.secoes.flatMap((s) => s.itens)
+const mesmoPreco = (a: number, b: number): boolean => Math.abs(a - b) <= 0.004
+
 /** Situação de um cardápio para a lista e o editor: o que mudou desde a última publicação (RF-79). */
 async function resumo(db: Banco, c: Cardapio, f: Fontes, base?: Base): Promise<{ publicado: { numero: number; em: string; por: string } | null; mudancas: ReturnType<typeof mudancas>; pendentes: CardapioPronto['pendentes']; pronto: CardapioPronto }> {
   const atual = await pronto(db, c, f, base)
@@ -131,10 +134,16 @@ export function rotasCardapio(app: Hono<Vars>, db: Banco, o: OpcoesCardapio, fer
     return d.dados
   }
 
+  /** O número da versão sai e é gravado sob este lock: duas publicações juntas não repetem o número. */
+  const travarVersoes = (cardapioId: string): Promise<unknown> =>
+    db.um(`SELECT pg_advisory_xact_lock(hashtext(current_schema() || ':cardapio:' || ?::text))`, cardapioId)
+  const gravarVersao = (id: string, cardapioId: string, numero: number, p: CardapioPronto, por: string): Promise<unknown> =>
+    db.rodar('INSERT INTO cardapio_versoes (id, cardapio_id, numero, snapshot, publicado_por, publicado_em) VALUES (?, ?, ?, ?, ?, ?)', id, cardapioId, numero, JSON.stringify(p), por, agora())
+
   // ---------- Preço validado pelo gestor (RF-72) ----------
   app.post('/api/pratos/:id/validar-preco', async (c) => {
     const u = c.get('u')
-    exigir(u, 'gestor')
+    exigir(u, 'gestor', 'admin')
     const { preco } = await corpo(c, z.object({ preco: z.number().positive() }))
     const s = await analiseServidor(db, c.req.param('id'))
     if (!s) throw new Erro(404, 'Prato não encontrado.')
@@ -151,7 +160,7 @@ export function rotasCardapio(app: Hono<Vars>, db: Banco, o: OpcoesCardapio, fer
   })
   app.delete('/api/pratos/:id/validar-preco', async (c) => {
     const u = c.get('u')
-    exigir(u, 'gestor')
+    exigir(u, 'gestor', 'admin')
     const r = await db.rodar('DELETE FROM precos_validados WHERE prato_id = ?', c.req.param('id'))
     if (r.changes) await auditar(db, u.nome, 'retirou a validação do preço', c.req.param('id'))
     return c.json({ ok: true })
@@ -242,15 +251,55 @@ export function rotasCardapio(app: Hono<Vars>, db: Banco, o: OpcoesCardapio, fer
     const p = await pronto(db, cd)
     if (!p.secoes.some((s) => s.itens.length)) throw new Erro(400, 'O cardápio não tem nenhum prato pronto para publicar.')
     const id = randomUUID()
-    // O número sai e é gravado sob um lock do cardápio: duas publicações juntas não repetem o número.
     const numero = await transacao(db, async () => {
-      await db.um(`SELECT pg_advisory_xact_lock(hashtext(current_schema() || ':cardapio:' || ?::text))`, cd.id)
+      await travarVersoes(cd.id)
       const n = ((await ultimaVersao(db, cd.id))?.numero ?? 0) + 1
-      await db.rodar('INSERT INTO cardapio_versoes (id, cardapio_id, numero, snapshot, publicado_por, publicado_em) VALUES (?, ?, ?, ?, ?, ?)', id, cd.id, n, JSON.stringify(p), u.nome, agora())
+      await gravarVersao(id, cd.id, n, p, u.nome)
       return n
     })
     await auditar(db, u.nome, `publicou a versão ${numero} do cardápio`, cd.id, { nome: cd.nome, pendentes: p.pendentes })
     return c.json({ id, numero, codigo: cd.codigo })
+  })
+
+  // ---------- Levar só o preço validado ao que está no ar ----------
+  /** Cardápios publicados que ainda mostram este prato por um preço diferente do validado. */
+  app.get('/api/pratos/:id/precos-no-ar', async (c) => {
+    exigir(c.get('u'), 'rt', 'gestor', 'admin')
+    const pratoId = c.req.param('id')
+    const val = (await validacoes(db))[pratoId]
+    const lista: { id: string; nome: string; preco: number }[] = []
+    if (!val) return c.json(lista)
+    for (const { dados: cd } of await lerDocs<Cardapio>(db, 'cardapio')) {
+      const v = cd.arquivado ? undefined : await ultimaVersao(db, cd.id)
+      const p = v && json<CardapioPronto>(v.snapshot)
+      const item = p?.mostrar.preco ? itensDe(p).find((i) => i.pratoId === pratoId) : undefined
+      if (item && !mesmoPreco(item.preco, val.preco)) lista.push({ id: cd.id, nome: cd.nome, preco: item.preco })
+    }
+    return c.json(lista.sort((x, y) => x.nome.localeCompare(y.nome, 'pt-BR')))
+  })
+  /** Parte da versão que está no ar, e não do rascunho: o que alguém deixou pela metade no editor não é publicado junto. */
+  app.post('/api/cardapios/:id/publicar-preco', async (c) => {
+    const u = c.get('u')
+    exigir(u, 'rt', 'gestor', 'admin')
+    const { pratoId } = await corpo(c, z.object({ pratoId: z.string() }))
+    const cd = await lerCardapio(c.req.param('id'))
+    const val = (await validacoes(db))[pratoId]
+    if (!val) throw new Erro(400, 'Valide o preço antes de publicar.')
+    const r = await transacao(db, async () => {
+      await travarVersoes(cd.id)
+      const v = cd.arquivado ? undefined : await ultimaVersao(db, cd.id)
+      if (!v) throw new Erro(404, 'Este cardápio não está publicado.')
+      const p = json<CardapioPronto>(v.snapshot)
+      const item = itensDe(p).find((i) => i.pratoId === pratoId)
+      if (!item) throw new Erro(404, 'Este prato não está no cardápio publicado.')
+      if (mesmoPreco(item.preco, val.preco)) return { id: v.id, numero: v.numero, nome: item.nome, antes: null }
+      const secoes = p.secoes.map((s) => ({ ...s, itens: s.itens.map((i) => (i.pratoId === pratoId ? { ...i, preco: val.preco } : i)) }))
+      const id = randomUUID()
+      await gravarVersao(id, cd.id, v.numero + 1, { ...p, secoes }, u.nome)
+      return { id, numero: v.numero + 1, nome: item.nome, antes: item.preco }
+    })
+    if (r.antes !== null) await auditar(db, u.nome, `publicou a versão ${r.numero} do cardápio`, cd.id, { nome: cd.nome, prato: r.nome, preco: { antes: r.antes, agora: val.preco } })
+    return c.json({ id: r.id, numero: r.numero, codigo: cd.codigo })
   })
 
   app.get('/api/cardapios/versoes/:id', async (c) => {

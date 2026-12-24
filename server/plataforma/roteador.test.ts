@@ -478,3 +478,59 @@ test('nome sem @ cuja expansão já é conta de fora do restaurante: 409 e sem v
   assert.equal(ok.dados.contaExistente, true)
   assert.ok(await m.p.um('SELECT 1 FROM vinculos WHERE conta_id = ?', email.id))
 })
+
+/** Quem cadastra o restaurante sem ser nutricionista, com os pratos de exemplo. */
+async function donoSemRt() {
+  const m = await montar()
+  const r = await m.chamar('POST', '/api/cadastro', { empresa: unico('Cantina do Dono'), nome: 'Davi Dono', login: 'davi@cantina.com', senha: 'segredo1', rt: false, exemplos: true })
+  assert.equal(r.status, 200, JSON.stringify(r.dados))
+  const e = await m.estado(r.cookie)
+  return { ...m, dono: r.cookie, salmao: e.pratos.find((p) => p.dados.nome.startsWith('Salmão'))! }
+}
+
+test('dono que não é RT monta a ficha, define e valida o preço', async () => {
+  const { chamar, dono, salmao, estado } = await donoSemRt()
+  const nova = { ...structuredClone(salmao.dados), id: 'ficha-do-dono', nome: 'Prato do dono' }
+  const criada = await chamar('PUT', '/api/pratos/ficha-do-dono', { dados: nova, rev: 0 }, dono)
+  assert.equal(criada.status, 200, JSON.stringify(criada.dados))
+
+  const comPreco = structuredClone(salmao.dados)
+  comPreco.preco.praticado = 89.9
+  assert.equal((await chamar('PUT', `/api/pratos/${salmao.dados.id}`, { dados: comPreco, rev: salmao.rev }, dono)).status, 200)
+  assert.equal((await chamar('POST', `/api/pratos/${salmao.dados.id}/validar-preco`, { preco: 89.9 }, dono)).status, 200)
+
+  assert.equal((await chamar('POST', '/api/ingredientes/taco', { tacoId: 1 }, dono)).status, 200)
+  const ing = (await estado(dono)).ingredientes[0]!
+  const mudado = structuredClone(ing.dados)
+  mudado.composicao.sodio = { v: 12, fonte: 'Informado por Davi Dono', estimado: false }
+  assert.equal((await chamar('PUT', `/api/ingredientes/${mudado.id}`, { dados: mudado, rev: ing.rev }, dono)).status, 200)
+  assert.equal((await chamar('POST', '/api/sugestoes', { nomes: ['arroz'] }, dono)).status, 200)
+})
+
+test('dono que não é RT não aprova a tabela nem ajusta valores à mão', async () => {
+  const { chamar, dono, salmao, estado } = await donoSemRt()
+  const e = await estado(dono)
+  const ctx = { ingredientes: new Map(e.ingredientes.map((d) => [d.dados.id, d.dados])), pratos: new Map(e.pratos.map((d) => [d.dados.id, d.dados])) }
+  const an = analisar(salmao.dados, ctx, PARAMETROS_PADRAO, 0.35)
+  assert.equal((await chamar('POST', `/api/pratos/${salmao.dados.id}/aprovar`, { assinatura: assinatura(salmao.dados, an), avisosRevisados: true }, dono)).status, 403)
+
+  const ajustada = structuredClone(salmao.dados)
+  ajustada.ajustes = [{ chave: 'sodio', valor100: 1, calculado100: 50, justificativa: 'Porque sim', por: '', em: '' }]
+  const r = await chamar('PUT', `/api/pratos/${salmao.dados.id}`, { dados: ajustada, rev: salmao.rev }, dono)
+  assert.equal(r.status, 403, JSON.stringify(r.dados))
+  assert.match(r.dados.erro, /RT/)
+  // Nem por uma ficha nova que já nasce ajustada.
+  assert.equal((await chamar('PUT', '/api/pratos/ja-ajustada', { dados: { ...ajustada, id: 'ja-ajustada' }, rev: 0 }, dono)).status, 403)
+})
+
+test('dono que não é RT imprime o que a RT aprovou, sem mudar o texto do rótulo', async () => {
+  const { chamar, dono, aprovarSalmao } = await donoSemRt()
+  assert.equal((await chamar('PUT', '/api/usuarios/rita', { nome: 'Rita', login: 'rita@nutri.com', senha: 'segredo1', perfis: ['rt'], unidades: [], ativo: true }, dono)).status, 200)
+  const rita = (await chamar('POST', '/api/entrar', { login: 'rita@nutri.com', senha: 'segredo1' })).cookie
+  const { prato, versaoId } = await aprovarSalmao(rita)
+  const modelo = { id: 'm', nome: 'm', larguraMm: 60, alturaMm: 60, dpi: 203, secoes: { nome: false, tabela: true, advertencias: true, ingredientes: false, lupa: false, validade: false } }
+  const padrao = { nome: prato.nome, pesoLiquido: '404 g', ingredientes: 'x', lote: '', fabricacao: '', validade: '' }
+  const imprimir = (campos: object) => chamar('POST', '/api/impressoes', { pratoId: prato.id, versaoId, unidadeId: null, modelo, padrao, campos: { ...padrao, copias: 1, ...campos }, formato: 'pdf' }, dono)
+  assert.equal((await imprimir({ lote: 'L1' })).status, 200)
+  assert.equal((await imprimir({ nome: 'Outro nome' })).status, 403)
+})

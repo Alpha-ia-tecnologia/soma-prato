@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react'
 import {
   FORMATOS, IDS_FORMATO, MODELOS_LAYOUT, novoCardapio, TIPOS_CARDAPIO,
-  type Cardapio, type CardapioPronto, type Formato, type Identidade, type ItemPronto, type Layout, type Mostrar, type Mudanca, type Pendente, type TipoCardapio,
+  type Cardapio, type CardapioPronto, type Formato, type Identidade, type ItemPronto, type Layout, type Mostrar, type TipoCardapio,
 } from '../../shared/cardapio.ts'
 import { api, enviarArquivo } from '../api.ts'
 import { ir } from '../App.tsx'
 import { Escala, VistaCardapio } from '../cardapio/Vista.tsx'
-import { useApp, type Doc } from '../estado.tsx'
+import type { DocCardapio } from '../edicao.ts'
+import { useApp } from '../estado.tsx'
 import { Icone } from '../icones.tsx'
 import { data } from '../ui.tsx'
 import { Editor } from './cardapio/Editor.tsx'
@@ -14,8 +15,6 @@ import { Identidade as TelaIdentidade } from './cardapio/Identidade.tsx'
 import { PratosEFotos } from './cardapio/PratosEFotos.tsx'
 import { confirmarRegistro } from './prato/aplicar.ts'
 import { useGravador } from './prato/Entrada.tsx'
-
-export type Resumo = { publicado: { numero: number; em: string; por: string } | null; mudancas: Mudanca[]; pendentes: Pendente[]; pronto: CardapioPronto }
 
 /** Imagens no app passam pelo login. */
 export const urlArquivo = (id: string): string => `/api/arquivos/${id}`
@@ -32,7 +31,7 @@ export function usePratosProntos() {
 }
 
 export function TelaCardapios({ aba, id }: { aba?: string; id?: string }) {
-  if (aba === 'editar' && id) return <Editor id={id} />
+  if (aba === 'editar' && id) return <Editor key={id} id={id} />
   if (aba === 'novo') return <NovoCardapio />
   return (
     <div className="pagina">
@@ -56,9 +55,9 @@ export function TelaCardapios({ aba, id }: { aba?: string; id?: string }) {
 function Lista() {
   const { avisar } = useApp()
   const prontos = usePratosProntos()
-  const [lista, setLista] = useState<(Doc<Cardapio> & Resumo)[] | null>(null)
+  const [lista, setLista] = useState<DocCardapio[] | null>(null)
   useEffect(() => {
-    api<(Doc<Cardapio> & Resumo)[]>('GET', '/api/cardapios').then(setLista).catch((err: Error) => avisar(err.message, 'erro'))
+    api<DocCardapio[]>('GET', '/api/cardapios').then(setLista).catch((err: Error) => avisar(err.message, 'erro'))
   }, [avisar])
   if (!lista) return <p className="vazio-curto">Carregando…</p>
   return (

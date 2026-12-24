@@ -8,7 +8,7 @@ import { lupaQueCabe } from '../../../shared/rotulo/lupa.ts'
 import { paraPdf } from '../../../shared/rotulo/pdf.ts'
 import { paraSvg } from '../../../shared/rotulo/svg.ts'
 import { tabelaVertical } from '../../../shared/rotulo/tabela.ts'
-import { CHAVES_COMPOSICAO, type Prato } from '../../../shared/tipos.ts'
+import { CHAVES_COMPOSICAO, EDITA_FICHA, type Prato } from '../../../shared/tipos.ts'
 import { api, baixar, nomeArquivo } from '../../api.ts'
 import { useApp } from '../../estado.tsx'
 import { baixarRelatorio } from '../../exportar.tsx'
@@ -21,7 +21,7 @@ export function PassoTabela({ prato }: { prato: Prato }) {
   const { info, salvarPrato, pode } = useApp()
   const i = info(prato.id)!
   const a = i.analise
-  const editar = pode('rt')
+  const editar = pode(...EDITA_FICHA)
   const muda = (f: (p: Prato) => void): void => {
     const novo = structuredClone(prato)
     f(novo)
@@ -64,7 +64,7 @@ export function PassoTabela({ prato }: { prato: Prato }) {
         )}
       </section>
 
-      {a.tabela ? <SecaoTabela prato={prato} a={a} editar={editar} /> : (
+      {a.tabela ? <SecaoTabela prato={prato} a={a} ajustar={pode('rt')} /> : (
         <section className="bloco">
           <h3 className="titulo-bloco">Tabela nutricional</h3>
           <p className="vazio-curto">A tabela aparece quando a receita estiver completa. <a href={`#/prato/${prato.id}`}>Responder o que falta</a></p>
@@ -78,7 +78,7 @@ export function PassoTabela({ prato }: { prato: Prato }) {
   )
 }
 
-function SecaoTabela({ prato, a, editar }: { prato: Prato; a: Analise; editar: boolean }) {
+function SecaoTabela({ prato, a, ajustar }: { prato: Prato; a: Analise; ajustar: boolean }) {
   const [ajustando, setAjustando] = useState<Nutriente | null>(null)
   const t = a.tabela!
   const sem100 = Math.abs(t.porcao.qtd - 100) < 1e-9
@@ -110,7 +110,7 @@ function SecaoTabela({ prato, a, editar }: { prato: Prato; a: Analise; editar: b
       <table className="tabela-nutricional">
         <caption>Porção: {numero(t.porcao.qtd, 1)} {t.unidade} ({a.medidaCaseira || '?'}){t.porcao.porcoes ? `. Porções por embalagem: ${t.porcao.porcoes}` : ''}</caption>
         <thead>
-          <tr><th scope="col">Nutriente</th>{!sem100 && <th scope="col">100 {t.unidade}</th>}<th scope="col">{numero(t.porcao.qtd, 1)} {t.unidade}</th><th scope="col">%VD*</th>{editar && <th scope="col"><span className="sr">Ajuste</span></th>}</tr>
+          <tr><th scope="col">Nutriente</th>{!sem100 && <th scope="col">100 {t.unidade}</th>}<th scope="col">{numero(t.porcao.qtd, 1)} {t.unidade}</th><th scope="col">%VD*</th>{ajustar && <th scope="col"><span className="sr">Ajuste</span></th>}</tr>
         </thead>
         <tbody>
           {t.linhas.map((l) => {
@@ -121,7 +121,7 @@ function SecaoTabela({ prato, a, editar }: { prato: Prato; a: Analise; editar: b
                 {!sem100 && <td>{numero(l.por100)}</td>}
                 <td>{numero(l.porPorcao)}</td>
                 <td>{l.vd === null ? '' : numero(l.vd)}</td>
-                {editar && <td><button className="discreto pequeno" onClick={() => setAjustando(l.chave)}>{l.ajustado ? 'Ajustado' : 'Ajustar'}</button></td>}
+                {ajustar && <td><button className="discreto pequeno" onClick={() => setAjustando(l.chave)}>{l.ajustado ? 'Ajustado' : 'Ajustar'}</button></td>}
               </tr>
             )
           })}
@@ -161,7 +161,7 @@ function DialogoAjuste({ prato, a, chave, fechar }: { prato: Prato; a: Analise; 
       <button className="primario" disabled={!ok} onClick={() => salvar([...prato.ajustes.filter((x) => x.chave !== chave), { chave, valor100: valor!, calculado100: calculado!, justificativa: just.trim(), por: '', em: '' }])}>Salvar ajuste</button>
     </>}>
       <p>Calculado pela receita: {calculado === null ? '—' : numero(calculado, 2)} {unidade} em 100 {a.unidade}. O ajuste vale para o rótulo e fica no histórico com seu nome. Se a receita mudar, o app pede para refazer.</p>
-      <Campo rotulo={`Valor em 100 ${a.unidade}`}>{(id) => <Numero id={id} valor={valor} mudar={setValor} sufixo={unidade} autoFocus />}</Campo>
+      <Campo rotulo={`Valor em 100 ${a.unidade}`}>{(id) => <Numero id={id} semMilhar={unidade !== 'mg'} valor={valor} mudar={setValor} sufixo={unidade} autoFocus />}</Campo>
       <Campo rotulo="Por quê?" ajuda="Ex.: análise de laboratório de 10/12/2026, laudo 4521.">{(id) => <textarea id={id} value={just} onChange={(ev) => setJust(ev.target.value)} rows={3} maxLength={500} />}</Campo>
     </Dialogo>
   )
@@ -305,7 +305,7 @@ function diferencas(antes: Analise, agora: Analise): string[] {
 }
 
 function Aprovacao({ prato }: { prato: Prato }) {
-  const { info, pode, salvando, recarregar, avisar } = useApp()
+  const { info, pode, salvamento, recarregar, avisar } = useApp()
   const i = info(prato.id)!
   const a = i.analise
   const [revisei, setRevisei] = useState(false)
@@ -344,14 +344,14 @@ function Aprovacao({ prato }: { prato: Prato }) {
           <ul>{diferencas(antes.snapshot.analise, a).map((t) => <li key={t}>{t}</li>)}</ul>
         </div>
       )}
-      {!a.completo ? <p>A aprovação fica liberada quando todas as perguntas forem respondidas.</p> : !pode('rt') ? <p>Esperando a nutricionista responsável técnica revisar e aprovar.</p> : <>
+      {!a.completo ? <p>A aprovação fica liberada quando todas as perguntas forem respondidas.</p> : !pode('rt') ? <p>Esperando a nutricionista responsável técnica (RT) revisar e aprovar.{pode('admin') && <> Se ela ainda não entra no app, <a href="#/ajustes/equipe">cadastre a RT na equipe</a>.</>}</p> : <>
         {a.avisos.length > 0 && <>
           <p>Antes de aprovar, confira:</p>
           <ul className="avisos">{a.avisos.map((t) => <li key={t}>{t}</li>)}</ul>
           <label className="marcar"><input type="checkbox" checked={revisei} onChange={(ev) => setRevisei(ev.target.checked)} /> Revisei estes pontos</label>
         </>}
-        <button className="primario" disabled={enviando || salvando || (a.avisos.length > 0 && !revisei)} onClick={() => void aprovar()}>
-          {salvando ? 'Salvando as últimas mudanças…' : `Aprovar a versão ${(i.aprovacao?.numero ?? 0) + 1}`}
+        <button className="primario" disabled={enviando || salvamento !== 'salvo' || (a.avisos.length > 0 && !revisei)} onClick={() => void aprovar()}>
+          {salvamento === 'salvando' ? 'Salvando as últimas mudanças…' : salvamento === 'nao-salvo' ? 'Espere salvar as últimas mudanças' : `Aprovar a versão ${(i.aprovacao?.numero ?? 0) + 1}`}
         </button>
       </>}
     </section>

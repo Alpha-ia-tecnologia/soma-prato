@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { numero } from '../../shared/arredondar.ts'
 import { MODELOS_PADRAO, montarEtiqueta, dadosDoRotulo } from '../../shared/rotulo/etiqueta.ts'
-import type { Prato } from '../../shared/tipos.ts'
+import { EDITA_FICHA, type Prato } from '../../shared/tipos.ts'
 import { useApp } from '../estado.tsx'
 import { brl, DesenhoSvg, pct } from '../ui.tsx'
 import { SecaoAbreFecha } from '../secao.tsx'
@@ -16,7 +16,7 @@ import { PassoEtiqueta } from './prato/PassoEtiqueta.tsx'
 export function usePrato(id: string): { prato: Prato | null; muda: (f: (p: Prato) => Prato) => void; podeEditar: boolean } {
   const { ctx, salvarPrato, pode } = useApp()
   const prato = ctx.pratos.get(id) ?? null
-  return { prato, podeEditar: pode('rt'), muda: (f) => prato && salvarPrato(f(structuredClone(prato))) }
+  return { prato, podeEditar: pode(...EDITA_FICHA), muda: (f) => prato && salvarPrato(f(structuredClone(prato))) }
 }
 
 const DO_PASSO: Record<string, Secao> = { tabela: 'tabela', preco: 'preco', etiqueta: 'etiqueta' }
@@ -28,7 +28,7 @@ export function TelaPrato({ id, passo, extra }: { id: string; passo: string; ext
   // Com perguntas no topo, a receita começa fechada: as mesmas linhas já estão na pergunta.
   const [abertas, setAbertas] = useState<Set<Secao>>(() => {
     const i = info(id)
-    const perguntas = i && pode('rt') ? contarPerguntas(i) : 0
+    const perguntas = i && pode(...EDITA_FICHA) ? contarPerguntas(i) : 0
     return new Set(DO_PASSO[passo] ? [DO_PASSO[passo]] : perguntas && prato?.itens.length ? [] : ['receita'])
   })
   const abrir = useCallback((s: Secao) => {

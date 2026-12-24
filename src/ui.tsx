@@ -1,20 +1,13 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
-import { numero } from '../shared/arredondar.ts'
+import { lerNumero, numero } from '../shared/arredondar.ts'
 import type { Desenho, Prim } from '../shared/rotulo/desenho.ts'
 import { PT } from '../shared/rotulo/metricas.ts'
 
-/** Lê "1,5", "1.5" ou "1.234,5". Vazio = null. Texto inválido = undefined. */
-export function lerNumero(s: string): number | null | undefined {
-  const t = s.trim()
-  if (!t) return null
-  const n = Number(t.includes(',') ? t.replace(/\./g, '').replace(',', '.') : t)
-  return Number.isFinite(n) && n >= 0 ? n : undefined
-}
 const mostrar = (v: number | null, casas: number): string => (v === null ? '' : numero(v, casas).replace(/\./g, ''))
 
-/** Campo numérico que aceita vírgula. Só avisa quem usa quando o número é válido. */
-export function Numero({ valor, mudar, sufixo, casas = 3, placeholder, rotulo, id, autoFocus, falta, largura }: {
-  valor: number | null; mudar: (v: number | null) => void; sufixo?: string; casas?: number; placeholder?: string; rotulo?: string; id?: string; autoFocus?: boolean; falta?: boolean; largura?: string
+/** Campo numérico que aceita vírgula. Só avisa quem usa quando o número é válido. `semMilhar`: ver `lerNumero`. */
+export function Numero({ valor, mudar, sufixo, casas = 3, semMilhar, placeholder, rotulo, id, autoFocus, falta, largura }: {
+  valor: number | null; mudar: (v: number | null) => void; sufixo?: string; casas?: number; semMilhar?: boolean; placeholder?: string; rotulo?: string; id?: string; autoFocus?: boolean; falta?: boolean; largura?: string
 }) {
   const [texto, setTexto] = useState(mostrar(valor, casas))
   const [invalido, setInvalido] = useState(false)
@@ -30,7 +23,7 @@ export function Numero({ valor, mudar, sufixo, casas = 3, placeholder, rotulo, i
         onBlur={() => { foco.current = false; setInvalido(false); setTexto(mostrar(valor, casas)) }}
         onChange={(ev) => {
           setTexto(ev.target.value)
-          const n = lerNumero(ev.target.value)
+          const n = lerNumero(ev.target.value, semMilhar)
           setInvalido(n === undefined)
           if (n !== undefined) mudar(n)
         }}

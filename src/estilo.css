@@ -120,6 +120,7 @@ fieldset:disabled .segmentos { opacity: 0.7; }
 .em-linha { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
 .marcar { display: flex; gap: 0.6rem; align-items: flex-start; margin: 0.5rem 0; cursor: pointer; }
 .marcar input { margin-top: 0.2rem; flex: none; }
+.marcar .ajuda { display: block; margin-top: 0.15rem; line-height: 1.45; }
 .marcas { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; align-items: center; border: 0; padding: 0; margin: 0.5rem 0; }
 .marcas legend { font-weight: 600; font-size: 0.9rem; margin-bottom: 0.25rem; color: var(--verde); }
 .sem-borda { border: 0; padding: 0; margin: 0; min-width: 0; }
@@ -145,6 +146,7 @@ fieldset:disabled .segmentos { opacity: 0.7; }
 .avatar:hover { background: #d3e8e1; color: var(--verde); }
 .salvo { color: var(--suave); }
 .salvo.salvando { color: var(--falta); }
+.salvo.nao-salvo { color: var(--erro); font-weight: 700; }
 
 main { padding: 1.75rem 1.5rem 4rem; }
 .pagina { max-width: 72rem; margin: 0 auto; }
@@ -685,6 +687,7 @@ details.bloco[open] > summary { margin-bottom: 0.6rem; }
 .acoes-fim { margin-top: 1rem; }
 
 .salvo-cardapio { color: var(--suave); font-size: 0.85rem; }
+.salvo-cardapio.nao-salvo { color: var(--erro); font-weight: 700; }
 .editor-cardapio { display: grid; grid-template-columns: minmax(20rem, 30rem) minmax(0, 1fr); gap: 1.5rem; align-items: start; }
 .editor-controles { display: flex; flex-direction: column; gap: 1rem; min-width: 0; }
 .editor-controles .bloco { margin: 0; }
@@ -774,11 +777,13 @@ label.botao { position: relative; }
 .menu-mais .item-menu:hover { background: var(--menta); }
 .menu-mais .item-menu > span:first-of-type { flex: 1; }
 .menu-mais .item-menu .icone:first-child { color: var(--agua); }
+.faixa-nao-salvo { display: flex; align-items: center; gap: 0.6rem 1.25rem; flex-wrap: wrap; padding: 0.75rem 1.5rem; background: var(--erro-fundo); color: var(--erro); border-bottom: 1px solid var(--borda); font-size: 0.92rem; }
+.faixa-nao-salvo p { margin: 0; flex: 0 1 auto; }
 .faixa-suspensa { padding: 0.75rem 1.5rem; background: var(--pessego); color: var(--falta); border-bottom: 1px solid var(--borda); font-size: 0.92rem; }
 .cartao-entrada .discreto.largo { width: 100%; margin-top: 0.25rem; }
 @media (max-width: 760px) {
   .troca-empresa { display: none; }
-  .faixa-suspensa { padding: 0.7rem 0.9rem; }
+  .faixa-suspensa, .faixa-nao-salvo { padding: 0.7rem 0.9rem; }
 }
 
 /* Assistente de nova ficha: perguntas do app à esquerda, respostas da pessoa à direita. */

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { FaltaPrato } from '../../../shared/analise.ts'
 import type { Falta } from '../../../shared/calculo.ts'
-import type { Prato } from '../../../shared/tipos.ts'
+import { EDITA_FICHA, MEXE_NO_PRECO, type Prato } from '../../../shared/tipos.ts'
 import { useApp } from '../../estado.tsx'
 import { contarPerguntas } from '../Pratos.tsx'
 import { ItemDaReceita } from './PassoIngredientes.tsx'
@@ -21,15 +21,15 @@ const igual = (x: Falta, y: Falta): boolean => x.tipo === y.tipo && ('chave' in 
 function useQuestoes(prato: Prato): Questao[] {
   const { info, pode } = useApp()
   const a = info(prato.id)!.analise
-  const rt = pode('rt')
+  const edita = pode(...EDITA_FICHA)
   const lista: Questao[] = []
-  if (rt) {
+  if (edita) {
     const itens = new Set(a.faltas.filter(doItem).map((f) => f.itemId))
     for (const it of prato.itens) if (itens.has(it.id)) lista.push({ chave: `item:${it.id}`, tipo: 'item', id: it.id })
     for (const f of a.faltasPrato) if (f.tipo !== 'semItens') lista.push({ chave: `prato:${f.tipo}:${f.chave ?? ''}`, tipo: 'prato', f })
   }
-  const precos = pode('rt', 'gestor') && prato.tipo === 'prato' ? a.faltasPreco : []
-  for (const [id, faltas] of agruparFaltas([...(rt ? a.faltas : []), ...precos])) lista.push({ chave: `ing:${id}`, tipo: 'ingrediente', id, faltas })
+  const precos = pode(...MEXE_NO_PRECO) && prato.tipo === 'prato' ? a.faltasPreco : []
+  for (const [id, faltas] of agruparFaltas([...(edita ? a.faltas : []), ...precos])) lista.push({ chave: `ing:${id}`, tipo: 'ingrediente', id, faltas })
   return lista
 }
 
@@ -61,13 +61,13 @@ export function GuiaFicha({ prato, abrir }: { prato: Prato; abrir: (s: Secao) =>
 
   let corpo = null
   if (mostrada.tipo === 'item') corpo = <><p className="guia-pergunta">Complete esta linha da receita.</p><ItemDaReceita prato={prato} itemId={mostrada.id} /></>
-  else if (mostrada.tipo === 'prato') corpo = <PerguntaPrato prato={prato} f={mostrada.f} editar={pode('rt')} />
+  else if (mostrada.tipo === 'prato') corpo = <PerguntaPrato prato={prato} f={mostrada.f} editar={mostrada.f.tipo === 'ajusteVelho' ? pode('rt') : pode(...EDITA_FICHA)} />
   else {
     const ing = ctx.ingredientes.get(mostrada.id)
     // Junta as faltas de quando a pergunta apareceu com as de agora: o campo respondido continua na tela.
     const vivas = viva?.tipo === 'ingrediente' ? viva.faltas : []
     const faltas = [...mostrada.faltas, ...vivas.filter((f) => !mostrada.faltas.some((g) => igual(f, g)))]
-    corpo = ing ? <PerguntaIngrediente ing={ing} faltas={faltas} editar={pode('rt')} /> : <p className="vazio-curto">Este ingrediente foi apagado.</p>
+    corpo = ing ? <PerguntaIngrediente ing={ing} faltas={faltas} editar={pode(...EDITA_FICHA)} /> : <p className="vazio-curto">Este ingrediente foi apagado.</p>
   }
 
   const restam = lista.length
@@ -87,7 +87,7 @@ export function GuiaFicha({ prato, abrir }: { prato: Prato; abrir: (s: Secao) =>
           ? <button className="primario" onClick={() => ir(proxima)}>{lista.length ? 'Próxima' : 'Concluir'}</button>
           : <button disabled={proxima < 0} onClick={() => ir(proxima)}>Pular</button>}
       </div>
-      {i.situacao === 'completar' && !pode('rt') && contarPerguntas(i) > 0 && <p className="legenda">As outras perguntas desta ficha são do RT.</p>}
+      {i.situacao === 'completar' && !pode(...EDITA_FICHA) && contarPerguntas(i) > 0 && <p className="legenda">As outras perguntas desta ficha são do RT.</p>}
     </section>
   )
 }
@@ -102,7 +102,7 @@ function Concluida({ prato, abrir }: { prato: Prato; abrir: (s: Secao) => void }
   let acao: { nome: string; secao: Secao } | null = null
   if (!prato.itens.length) {
     texto = 'Comece pela receita: coloque os ingredientes, com o peso de cada um.'
-    if (rt) acao = { nome: 'Abrir a receita', secao: 'receita' }
+    if (pode(...EDITA_FICHA)) acao = { nome: 'Abrir a receita', secao: 'receita' }
   } else if (i.situacao === 'completar' || prato.tipo === 'preparo') {
     texto = n ? `Faltam ${n} ${n === 1 ? 'resposta' : 'respostas'} do RT para fechar a tabela.` : 'Tudo respondido. O rendimento entra nas fichas que usam esta preparação.'
   } else if (i.situacao === 'aprovar') {

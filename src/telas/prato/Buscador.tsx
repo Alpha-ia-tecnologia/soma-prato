@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import type { Ingrediente } from '../../../shared/tipos.ts'
+import { EDITA_FICHA, type Ingrediente } from '../../../shared/tipos.ts'
 import { api } from '../../api.ts'
 import { useApp, type Doc } from '../../estado.tsx'
 
@@ -38,7 +38,7 @@ export function Buscador({ escolher, excluirPrato, placeholder = 'Buscar ingredi
   const opcoes: Opcao[] = [
     ...proprios.map((i) => ({ chave: `i${i.id}`, nome: i.nome, detalhe: i.tacoId ? 'Cadastrado, da TACO' : 'Cadastrado', escolher: async () => ({ tipo: 'ingrediente' as const, id: i.id }) })),
     ...preps.map((p) => ({ chave: `p${p.id}`, nome: p.nome, detalhe: 'Preparação própria', escolher: async () => ({ tipo: 'preparo' as const, id: p.id }) })),
-    ...(pode('rt') ? taco.filter((t) => !deCasa.has(t.tacoId)) : []).map((t) => ({
+    ...(pode(...EDITA_FICHA) ? taco.filter((t) => !deCasa.has(t.tacoId)) : []).map((t) => ({
       chave: `t${t.tacoId}`, nome: t.nome, detalhe: `Tabela TACO, ${t.categoria.toLowerCase()}`,
       escolher: async () => {
         const d = await api<Doc<Ingrediente>>('POST', '/api/ingredientes/taco', { tacoId: t.tacoId })

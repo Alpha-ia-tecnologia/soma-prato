@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { Prato } from '../../shared/tipos.ts'
+import { EDITA_FICHA, type Prato } from '../../shared/tipos.ts'
 import { chaveAvisoLogin, iniciais, ir, useSecoes } from '../App.tsx'
 import { useApp } from '../estado.tsx'
 import { Icone } from '../icones.tsx'
@@ -47,17 +47,19 @@ function useOQueFalta(): Grupo[] {
   const pratos = e.pratos.map((d) => d.dados).filter((p) => !p.arquivado && p.tipo === 'prato')
   const comInfo = pratos.flatMap((p) => { const i = info(p.id); return i ? [{ p, i }] : [] })
   const grupos: Grupo[] = []
-  if (pode('rt')) {
+  if (pode(...EDITA_FICHA)) {
     grupos.push({
       id: 'completar', titulo: 'Fichas com perguntas', acao: 'Responder',
       itens: comInfo.filter(({ i }) => i.situacao === 'completar').map(({ p, i }) => ({ chave: p.id, nome: p.nome, detalhe: frase(i), href: `#/prato/${p.id}` })),
     })
+  }
+  if (pode('rt')) {
     grupos.push({
       id: 'aprovar', titulo: 'Esperando a sua aprovação', acao: 'Revisar',
       itens: comInfo.filter(({ i }) => i.situacao === 'aprovar').map(({ p, i }) => ({ chave: p.id, nome: p.nome, detalhe: frase(i), href: `#/prato/${p.id}/tabela` })),
     })
   }
-  if (pode('gestor')) {
+  if (pode('gestor', 'admin')) {
     grupos.push({
       id: 'validar', titulo: 'Preços para validar', acao: 'Validar',
       itens: comInfo.flatMap(({ p, i }) => {
@@ -157,7 +159,7 @@ export function TelaInicio() {
           <h1>Olá, {primeiro}!</h1>
           <p className="subtitulo">{e.empresa.nome}</p>
         </div>
-        {pode('rt') && <button className="primario grande largo" onClick={criar}><Icone nome="mais_sinal" /> Nova ficha</button>}
+        {pode(...EDITA_FICHA) && <button className="primario grande largo" onClick={criar}><Icone nome="mais_sinal" /> Nova ficha</button>}
       </div>
 
       {loginGuardado && (
@@ -181,7 +183,7 @@ export function TelaInicio() {
             {recentes.length ? (
               <ul className="atalhos">{recentes.map((d) => <LinhaAtalho key={d.dados.id} p={d.dados} href={`#/prato/${d.dados.id}`} />)}</ul>
             ) : (
-              <p className="vazio">Nenhum prato ainda. {pode('rt') ? 'Use Nova ficha para cadastrar o primeiro.' : 'O RT cadastra os pratos.'}</p>
+              <p className="vazio">Nenhum prato ainda. {pode(...EDITA_FICHA) ? 'Use Nova ficha para cadastrar o primeiro.' : 'O RT cadastra os pratos.'}</p>
             )}
           </section>
         )}

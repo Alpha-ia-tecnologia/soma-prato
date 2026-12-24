@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { PARAMETROS_PADRAO as P } from './norma.ts'
-import { declarar, definirPorcao, fracaoDaEmbalagem, naoSignificativos, percentualVD, type Valores } from './arredondar.ts'
+import { declarar, definirPorcao, fracaoDaEmbalagem, lerNumero, naoSignificativos, percentualVD, type Valores } from './arredondar.ts'
 
 const base: Valores = { energia: 100, carboidratos: 10, acucaresTotais: 3, acucaresAdicionados: 0, proteinas: 5, gordurasTotais: 4, gordurasSaturadas: 1, gordurasTrans: 0, fibras: 2, sodio: 100 }
 
@@ -54,4 +54,24 @@ test('porção: exemplos da ANVISA (P&R 99, 103, 104 e 113)', () => {
 test('medida caseira em fração irredutível', () => {
   assert.equal(fracaoDaEmbalagem(100, 350), '2/7 da embalagem')
   assert.equal(fracaoDaEmbalagem(100, 347), null)
+})
+
+test('número digitado: ponto de milhar, vírgula e ponto decimal', () => {
+  // O app escreve "2.000 g": quem digita igual quer dizer dois mil.
+  assert.equal(lerNumero('2.000'), 2000)
+  assert.equal(lerNumero('1.234.567'), 1234567)
+  assert.equal(lerNumero('1.250,50'), 1250.5)
+  assert.equal(lerNumero('2,5'), 2.5)
+  // O teclado de alguns celulares só tem ponto.
+  assert.equal(lerNumero('1.5'), 1.5)
+  assert.equal(lerNumero('12.50'), 12.5)
+  // Nenhum milhar começa com zero.
+  assert.equal(lerNumero('0.125'), 0.125)
+  // Em kg, litro, fator e densidade não existe milhar: a balança mostra 1.250 e quer dizer 1,25 kg.
+  assert.equal(lerNumero('1.250', true), 1.25)
+  assert.equal(lerNumero('1,250', true), 1.25)
+  assert.equal(lerNumero('1.092', true), 1.092)
+  assert.equal(lerNumero(' '), null)
+  assert.equal(lerNumero('abc'), undefined)
+  assert.equal(lerNumero('-1'), undefined)
 })

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Sugestao } from '../../../shared/busca.ts'
 import { aplicarMapeamento, assinaturaCabecalho, CAMPOS_MAPA, lerCsv, lerXlsx, sugerirMapeamento, textoDoDocx, type Mapeamento } from '../../../shared/planilha.ts'
-import { UNIDADES, type Item, type Prato, type Unidade } from '../../../shared/tipos.ts'
+import { unidadeGrande, UNIDADES, type Item, type Prato, type Unidade } from '../../../shared/tipos.ts'
 import { api, enviarArquivo, reduzirImagem, tipoDoArquivo } from '../../api.ts'
 import { useApp } from '../../estado.tsx'
 import { Numero, Segmentos } from '../../ui.tsx'
@@ -185,7 +185,7 @@ function MapearPlanilha({ prato, planilha, cancelar, pronto }: { prato: Prato; p
   const lembrado = e.mapeamentos[ass]
   const [m, setM] = useState<Mapeamento>(lembrado ?? sugerirMapeamento(cab) ?? { produto: 0, qtd: null, unidade: null, preco: null })
   const [ocupado, setOcupado] = useState(false)
-  const linhas = aplicarMapeamento(dados, m).slice(0, 200)
+  const linhas = aplicarMapeamento(dados, m, cab).slice(0, 200)
   const nomeColuna = (i: number): string => cab[i]?.trim() || `Coluna ${i + 1}`
 
   const ler = async (): Promise<void> => {
@@ -199,7 +199,7 @@ function MapearPlanilha({ prato, planilha, cancelar, pronto }: { prato: Prato; p
         registroId: null, transcricao: null,
         origens: [{ arquivoId: planilha.arquivoId, registroId: null, tipo: 'planilha', nome: planilha.nome, em: agora() }],
         leitura: {
-          nome: null, rendimento: null, avisos: aplicarMapeamento(dados, m).length > 200 ? ['Só as 200 primeiras linhas foram lidas.'] : [],
+          nome: null, rendimento: null, avisos: aplicarMapeamento(dados, m, cab).length > 200 ? ['Só as 200 primeiras linhas foram lidas.'] : [],
           itens: linhas.map((l) => ({
             texto: l.texto, nome: l.produto, nomeBusca: l.produto, qtd: l.qtd, unidade: l.unidade || null, estado: null, confianca: 1, conversao: null,
             preco: l.preco !== null ? { valor: l.preco, qtd: l.qtd, unidade: l.unidade || null } : null, sugestoes: sug[l.produto] ?? [],
@@ -354,7 +354,7 @@ export function ListaConferencia({ rs, muda, excluirPrato }: { rs: Rascunho[]; m
                 }} />
               )}
               <div className="item-campos">
-                <Numero valor={r.qtd} mudar={(v) => muda(r.chave, { qtd: v, medida: null })} rotulo={`Quantidade de ${r.nome}`} falta={r.qtd === null} largura="6.5rem" />
+                <Numero semMilhar={unidadeGrande(r.unidade)} valor={r.qtd} mudar={(v) => muda(r.chave, { qtd: v, medida: null })} rotulo={`Quantidade de ${r.nome}`} falta={r.qtd === null} largura="6.5rem" />
                 <select value={r.unidade} aria-label="Unidade" onChange={(ev) => muda(r.chave, { unidade: ev.target.value as Unidade, unidadeDesconhecida: null })} className={r.unidadeDesconhecida ? 'falta' : ''}>
                   {UNIDADES.map((u) => <option key={u}>{u}</option>)}
                 </select>

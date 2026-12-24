@@ -1,18 +1,19 @@
-import { useState } from 'react'
-import { numero } from '../../../shared/arredondar.ts'
+import { useEffect, useState } from 'react'
+import { lerNumero, numero } from '../../../shared/arredondar.ts'
 import { precoParaCmv } from '../../../shared/preco.ts'
-import type { Prato } from '../../../shared/tipos.ts'
+import type { Validacao } from '../../../shared/cardapio.ts'
+import { MEXE_NO_PRECO, type Prato } from '../../../shared/tipos.ts'
 import type { Relatorio } from '../../../shared/relatorio.ts'
 import { api } from '../../api.ts'
 import { useApp } from '../../estado.tsx'
 import { BotoesRelatorio } from '../../exportar.tsx'
-import { brl, Campo, data, lerNumero, Numero, pct } from '../../ui.tsx'
+import { brl, Campo, data, Numero, pct } from '../../ui.tsx'
 
 export function PassoPreco({ prato }: { prato: Prato }) {
   const { info, salvarPrato, pode, e } = useApp()
   const a = info(prato.id)!.analise
   const c = a.custo
-  const editar = pode('rt', 'gestor')
+  const editar = pode(...MEXE_NO_PRECO)
   const muda = (f: (p: Prato['preco']) => void): void => {
     const novo = structuredClone(prato)
     f(novo.preco)
@@ -175,7 +176,7 @@ function ValidarPreco({ prato }: { prato: Prato }) {
   const venda = c.praticado ?? c.sugerido
   const mudou = val !== null && venda !== null && Math.abs(val.preco - venda) > 0.004
   const [ocupado, setOcupado] = useState(false)
-  const gestor = pode('gestor')
+  const gestor = pode('gestor', 'admin')
   const validar = async (): Promise<void> => {
     if (venda === null) return
     setOcupado(true)
@@ -203,15 +204,56 @@ function ValidarPreco({ prato }: { prato: Prato }) {
   return (
     <section className="bloco">
       <h3 className="titulo-bloco">Preço para o cardápio</h3>
-      {!val && <p>O preço de venda ainda não foi validado. Sem a validação do gestor, o prato não entra no cardápio.</p>}
+      {!val && <p>O preço de venda ainda não foi validado. Sem a validação, o prato não entra no cardápio.</p>}
       {val && !mudou && <p className="ok-texto">Preço de venda validado: {brl(val.preco)}, por {val.por} em {data(val.em)}{val.cmv !== null ? `, com CMV de ${pct(val.cmv, 1)}` : ''}.</p>}
-      {val && mudou && <p className="alerta-texto">O preço mudou depois da validação: validado {brl(val.preco)} em {data(val.em)}, agora {brl(venda)}. Os cardápios continuam com {brl(val.preco)} até nova validação.</p>}
+      {val && mudou && <p className="alerta-texto">O preço mudou depois da validação: validado {brl(val.preco)} em {data(val.em)}, agora {brl(venda)}. Os cardápios no ar só mudam depois que o preço novo for validado e publicado.</p>}
+      {val && !mudou && <PrecoNoAr prato={prato} val={val} />}
       {gestor ? (
         <div className="botoes">
           {(!val || mudou) && <button className="primario" disabled={venda === null || ocupado} onClick={() => void validar()}>{venda === null ? 'Sem preço de venda para validar' : `Validar o preço de ${brl(venda)}`}</button>}
           {val && <button className="discreto" disabled={ocupado} onClick={() => void retirar()}>Retirar validação</button>}
         </div>
-      ) : !val || mudou ? <p className="explica">Quem valida é o perfil gestor (financeiro).</p> : null}
+      ) : !val || mudou ? <p className="explica">Quem valida é a gestão ou a administração.</p> : null}
     </section>
+  )
+}
+
+type NoAr = { id: string; nome: string; preco: number }
+/** Validar não muda o que o cliente vê: mostra os cardápios publicados com o preço antigo e publica o novo ali mesmo. */
+function PrecoNoAr({ prato, val }: { prato: Prato; val: Validacao }) {
+  const { avisar } = useApp()
+  const [lista, setLista] = useState<NoAr[] | 'erro' | null>(null)
+  const [ocupado, setOcupado] = useState(false)
+  const buscar = async (): Promise<void> => {
+    try {
+      setLista(await api<NoAr[]>('GET', `/api/pratos/${prato.id}/precos-no-ar`))
+    } catch {
+      setLista('erro')
+    }
+  }
+  useEffect(() => { void buscar() }, [prato.id, val.em]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (lista === 'erro') return <p className="explica">Não deu para conferir se os cardápios no ar já mostram este preço. Confira em <a href="#/cardapios">Cardápios</a>.</p>
+  if (!lista?.length) return null
+  const um = lista.length === 1
+  const publicar = async (): Promise<void> => {
+    setOcupado(true)
+    try {
+      for (const c of lista) await api('POST', `/api/cardapios/${c.id}/publicar-preco`, { pratoId: prato.id })
+      avisar(`Preço de ${brl(val.preco)} publicado. O link e o QR code já mostram o preço novo.`)
+    } catch (err) {
+      avisar(`Não deu para publicar: ${(err as Error).message}`, 'erro')
+    }
+    // Se parou no meio, a lista mostra só os que faltam.
+    await buscar()
+    setOcupado(false)
+  }
+  return (
+    <div className="faixa-alerta">
+      <p>{um ? 'Um cardápio no ar ainda mostra o preço antigo:' : `${lista.length} cardápios no ar ainda mostram o preço antigo:`}</p>
+      <ul>{lista.map((c) => <li key={c.id}><a href={`#/cardapios/editar/${c.id}`}>{c.nome}</a>, com {brl(c.preco)}</li>)}</ul>
+      <p>Publicar troca só o preço deste prato. O que estiver em rascunho no cardápio continua em rascunho.</p>
+      <button className="primario" disabled={ocupado} onClick={() => void publicar()}>{ocupado ? 'Publicando…' : `Publicar ${brl(val.preco)} agora`}</button>
+    </div>
   )
 }

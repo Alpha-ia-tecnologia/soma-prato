@@ -3,6 +3,10 @@ import { CHAVES_NUTRIENTE, IDS_ALERGENICOS, type Nutriente } from './norma.ts'
 
 export const PERFIS = ['admin', 'rt', 'operador', 'gestor'] as const
 export type Perfil = (typeof PERFIS)[number]
+/** Quem monta a ficha: receita, ingredientes e respostas. Aprovar a tabela e ajustar valores à mão é só do RT. */
+export const EDITA_FICHA: Perfil[] = ['rt', 'admin']
+/** Quem muda preço de compra e de venda. */
+export const MEXE_NO_PRECO: Perfil[] = ['rt', 'gestor', 'admin']
 
 const texto = (max = 200) => z.string().trim().max(max)
 const positivo = z.number().finite().positive()
@@ -59,6 +63,8 @@ export type Ingrediente = z.infer<typeof IngredienteZ>
 
 export const UNIDADES = ['g', 'kg', 'ml', 'L', 'un'] as const
 export type Unidade = (typeof UNIDADES)[number]
+/** Quantidade em kg ou litro não chega a mil: o ponto digitado é decimal. */
+export const unidadeGrande = (u: Unidade): boolean => u === 'kg' || u === 'L'
 
 export const ItemZ = z.object({
   id,

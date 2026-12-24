@@ -140,3 +140,44 @@ test('login sem diferenciar maiúsculas', async () => {
   // E não dá para criar uma segunda conta só com outras maiúsculas.
   assert.equal((await novo('Bia@X.com', 'u2')).status, 409)
 })
+
+test('operador: custo e preço não saem no estado, no histórico nem na versão aprovada', async () => {
+  const { chamar, adm } = await novoApp()
+  await chamar('PUT', '/api/usuarios/olga', { nome: 'Olga', login: 'olga', senha: 'segredo1', perfis: ['operador'], unidades: [], ativo: true }, adm)
+  const olga = (await chamar('POST', '/api/entrar', { login: 'olga', senha: 'segredo1' })).cookie
+  let e = (await chamar('GET', '/api/estado', undefined, adm)).dados as Estado
+  const doc = e.pratos.find((p) => p.dados.nome.startsWith('Salmão'))!
+  const s = structuredClone(doc.dados)
+  s.preco = { ...s.preco, praticado: 97.31, extras: [{ id: 'x1', nome: 'Embalagem', custo: 3.17 }], concorrentes: [{ id: 'k1', nome: 'Vizinho', preco: 88.13 }] }
+  assert.equal((await chamar('PUT', `/api/pratos/${s.id}`, { dados: s, rev: doc.rev }, adm)).status, 200)
+  e = (await chamar('GET', '/api/estado', undefined, adm)).dados as Estado
+  const an = analisar(s, ctx(e), PARAMETROS_PADRAO, 0.35)
+  const { versaoId } = (await chamar('POST', `/api/pratos/${s.id}/aprovar`, { assinatura: assinatura(s, an), avisosRevisados: true }, adm)).dados
+  const modelo = { id: 'm', nome: 'm', larguraMm: 60, alturaMm: 60, dpi: 203, secoes: { nome: false, tabela: true, advertencias: true, ingredientes: false, lupa: false, validade: false } }
+  const padrao = { nome: s.nome, pesoLiquido: '404 g', ingredientes: an.ingredientes, lote: '', fabricacao: '', validade: '' }
+  const imp = await chamar('POST', '/api/impressoes', { pratoId: s.id, versaoId, unidadeId: null, modelo, padrao, campos: { ...padrao, copias: 1 }, formato: 'pdf' }, olga)
+  assert.equal(imp.status, 200, JSON.stringify(imp.dados))
+
+  const ver = async (cookie: string) => {
+    const [estado, historico, versao] = [await chamar('GET', '/api/estado', undefined, cookie), await chamar('GET', '/api/historico', undefined, cookie), await chamar('GET', `/api/versoes/${versaoId}`, undefined, cookie)]
+    assert.deepEqual([estado.status, historico.status, versao.status], [200, 200, 200])
+    return { ultima: estado.dados.ultimasImpressoes[s.id], impressao: historico.dados.impressoes[0], versao: versao.dados.snapshot, tudo: JSON.stringify([estado.dados, historico.dados, versao.dados]) }
+  }
+  const o = await ver(olga)
+  for (const r of [o.ultima, o.impressao]) {
+    assert.equal(r.prato, s.nome, 'o registro continua chegando')
+    assert.equal('custo' in r, false)
+    assert.equal('preco' in r, false)
+  }
+  assert.equal(o.versao.prato.preco.praticado, null)
+  assert.deepEqual(o.versao.ingredientes.flatMap((i: Ingrediente) => i.precos), [])
+  assert.ok(o.versao.analise.tabela.linhas.length, 'a tabela aprovada continua chegando')
+  // Nenhum valor em dinheiro sobra em canto nenhum: preço de venda, embalagem, concorrente, custo total e custo de cada item.
+  const valores = [97.31, 3.17, 88.13, an.custo.total!, an.receita.custo!, ...an.receita.linhas.map((l) => l.custo!)]
+  for (const v of valores) assert.equal(o.tudo.includes(String(v)), false, `vazou ${v}`)
+
+  const g = await ver(adm)
+  assert.equal(g.impressao.custo, an.custo.total)
+  assert.equal(g.ultima.preco, 97.31)
+  assert.equal(g.versao.prato.preco.praticado, 97.31)
+})

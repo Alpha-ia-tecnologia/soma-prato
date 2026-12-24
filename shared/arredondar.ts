@@ -17,6 +17,19 @@ export function declarar(k: Nutriente, v: number): number {
 export const numero = (v: number, casasMax = 2): string =>
   v.toLocaleString('pt-BR', { maximumFractionDigits: casasMax, useGrouping: true })
 
+/**
+ * Lê "1,5", "1.5", "2.000" ou "1.234,5". Vazio = null. Texto inválido = undefined.
+ * Ponto seguido de três dígitos é milhar, como o app escreve. `semMilhar` é para o que nunca chega a mil
+ * (kg, litro, fator, densidade): ali "1.250" é 1,25, como a balança mostra.
+ */
+export function lerNumero(s: string, semMilhar = false): number | null | undefined {
+  const t = s.trim()
+  if (!t) return null
+  const milhar = t.includes(',') || (!semMilhar && /^[1-9]\d{0,2}(\.\d{3})+$/.test(t))
+  const n = Number(milhar ? t.replace(/\./g, '').replace(',', '.') : t)
+  return Number.isFinite(n) && n >= 0 ? n : undefined
+}
+
 export type Valores = Record<Nutriente, number>
 
 /**

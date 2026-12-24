@@ -6,7 +6,7 @@ import {
 import { novoCardapio, TIPOS_CARDAPIO, type Cardapio, type TipoCardapio } from '../../shared/cardapio.ts'
 import { numero } from '../../shared/arredondar.ts'
 import { PORCOES, PRATO_PRONTO } from '../../shared/norma.ts'
-import { novoPrato, UNIDADES, type Ingrediente, type Unidade } from '../../shared/tipos.ts'
+import { EDITA_FICHA, MEXE_NO_PRECO, novoPrato, unidadeGrande, UNIDADES, type Ingrediente, type Unidade } from '../../shared/tipos.ts'
 import { api, enviarArquivo } from '../api.ts'
 import { ir } from '../App.tsx'
 import { useApp, type Doc } from '../estado.tsx'
@@ -44,8 +44,8 @@ export function TelaAssistente() {
   const fim = useRef<HTMLDivElement>(null)
 
   const permitido: Record<Opcao, string | null> = {
-    ficha: pode('rt') ? null : 'Só o RT cria ficha técnica.',
-    preco: pode('rt', 'gestor') ? null : 'Só o RT ou o gestor mexem no preço.',
+    ficha: pode(...EDITA_FICHA) ? null : 'Seu perfil não cria ficha técnica.',
+    preco: pode(...MEXE_NO_PRECO) ? null : 'Seu perfil não mexe no preço.',
     cardapio: pode('rt', 'gestor', 'admin') ? null : 'Seu perfil não edita cardápios.',
   }
   const lista = useMemo(() => perguntas(opcoes, r, ctx), [opcoes, r, ctx])
@@ -83,7 +83,7 @@ export function TelaAssistente() {
         </fieldset>
         <div className="botoes">
           <button className="primario" disabled={!opcoes.length} onClick={() => setComecou(true)}>Começar</button>
-          {pode('rt') && <button className="discreto" onClick={manual}>Preencher manualmente</button>}
+          {pode(...EDITA_FICHA) && <button className="discreto" onClick={manual}>Preencher manualmente</button>}
         </div>
       </div>
     )
@@ -424,7 +424,7 @@ function RespostaPreco({ ingredienteId, r, ok }: { ingredienteId: string; r: Res
       <span className="em-linha">
         <Numero valor={valor} mudar={setValor} sufixo="R$" casas={2} rotulo="Valor pago" largura="8rem" autoFocus />
         <span>por</span>
-        <Numero valor={tamanho} mudar={setTamanho} rotulo="Tamanho" largura="5rem" />
+        <Numero valor={tamanho} mudar={setTamanho} rotulo="Tamanho" largura="5rem" semMilhar={unidadeGrande(unidade)} />
         <select aria-label="Unidade" value={unidade} onChange={(ev) => setUnidade(ev.target.value as Unidade)}>{UNIDADES.map((u) => <option key={u}>{u}</option>)}</select>
       </span>
       <input aria-label="Fornecedor" placeholder="Fornecedor (opcional)" maxLength={120} value={fornecedor} onChange={(ev) => setFornecedor(ev.target.value)} />

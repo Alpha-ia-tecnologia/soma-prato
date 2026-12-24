@@ -6,14 +6,13 @@ import {
 import { api, enviarArquivo } from '../../api.ts'
 import { exportarCardapio } from '../../cardapio/exportar.ts'
 import { Escala, Qr, VistaCardapio } from '../../cardapio/Vista.tsx'
-import { useApp, type Doc } from '../../estado.tsx'
+import { useApp, type ApoioCardapio } from '../../estado.tsx'
+import type { SituacaoFila } from '../../fila.ts'
 import { Campo, dataHora, Segmentos } from '../../ui.tsx'
-import { urlArquivo, type Resumo } from '../Cardapios.tsx'
+import { urlArquivo } from '../Cardapios.tsx'
 import { confirmarRegistro } from '../prato/aplicar.ts'
 import { useGravador } from '../prato/Entrada.tsx'
 
-type Versao = { id: string; numero: number; publicado_por: string; publicado_em: string }
-type Detalhe = Resumo & { doc: Doc<Cardapio>; pronto: CardapioPronto; versoes: Versao[]; elegiveis: { id: string; nome: string }[] }
 type Ajuste = {
   registroId: string; transcricao: string | null; resposta: string; layout: Layout
   destacar: string[]; tirarDestaque: string[]; mostrar: Mostrar | null; ordem: { secao: string; pratoIds: string[] }[] | null
@@ -55,80 +54,40 @@ const mover = <T,>(xs: T[], i: number, d: -1 | 1): T[] => {
   return n
 }
 
+const NOME_SALVO: Record<SituacaoFila, string> = { salvo: 'Salvo', salvando: 'Salvando…', 'nao-salvo': 'Não salvo' }
+
 export function Editor({ id }: { id: string }) {
-  const { e, avisar } = useApp()
-  const [det, setDet] = useState<Detalhe | null>(null)
-  const [c, setC] = useState<Cardapio | null>(null)
-  const [salvando, setSalvando] = useState(false)
+  const { e, avisar, abrirCardapio, salvarCardapio: mudar, salvamento, salvarAgora, faltaSalvar } = useApp()
+  const det = e.cardapios.find((d) => d.dados.id === id)
+  const [apoio, setApoio] = useState<ApoioCardapio | null>(null)
   const [medida, setMedida] = useState<{ k: number; cabe: boolean } | null>(null)
   // No celular, editar e ver a prévia se alternam; no computador ficam lado a lado.
   const [modo, setModo] = useState<'editar' | 'previa'>('previa')
-  const rev = useRef(0)
-  const fila = useRef<Cardapio | null>(null)
-  const emVoo = useRef<Promise<void> | null>(null)
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const vista = useRef<HTMLDivElement>(null)
 
-  const carregar = useCallback(async () => {
-    const d = await api<Detalhe>('GET', `/api/cardapios/${id}`)
-    rev.current = d.doc.rev
-    setDet(d)
-    setC(d.doc.dados)
-  }, [id])
+  const carregar = useCallback(async () => setApoio(await abrirCardapio(id)), [abrirCardapio, id])
   useEffect(() => { carregar().catch((err: Error) => avisar(err.message, 'erro')) }, [carregar, avisar])
 
-  const enviar = useCallback((): Promise<void> => {
-    if (emVoo.current) return emVoo.current
-    const p = (async () => {
-      setSalvando(true)
-      try {
-        while (fila.current) {
-          const dados = fila.current
-          fila.current = null
-          const r = await api<Resumo & { doc: Doc<Cardapio>; pronto: CardapioPronto }>('PUT', `/api/cardapios/${dados.id}`, { dados, rev: rev.current })
-          rev.current = r.doc.rev
-          setDet((x) => (x ? { ...x, ...r } : x))
-        }
-      } catch (err) {
-        avisar(`Não deu para salvar o cardápio: ${(err as Error).message}`, 'erro')
-        await carregar().catch(() => {})
-      } finally {
-        emVoo.current = null
-        setSalvando(false)
-      }
-    })()
-    emVoo.current = p
-    return p
-  }, [avisar, carregar])
-
-  const salvarAgora = useCallback(async (): Promise<void> => {
-    if (timer.current) { clearTimeout(timer.current); timer.current = null }
-    if (fila.current) await enviar()
-    else if (emVoo.current) await emVoo.current
-  }, [enviar])
-  useEffect(() => () => { if (timer.current) { clearTimeout(timer.current); void enviar() } }, [enviar])
-
-  const mudar = (n: Cardapio): void => {
-    setC(n)
-    fila.current = n
-    if (timer.current) clearTimeout(timer.current)
-    timer.current = setTimeout(() => { timer.current = null; void enviar() }, 600)
-  }
-
-  if (!det || !c) return <div className="pagina"><p className="vazio-curto">Carregando…</p></div>
+  if (!det || !apoio) return <div className="pagina"><p className="vazio-curto">Carregando…</p></div>
+  const c = det.dados
+  const { versoes, elegiveis } = apoio
   const pronto = previaLocal(det.pronto, c)
   const fmt = FORMATOS[c.formato]
   const link = `${location.origin}/cardapio/${c.codigo}`
   const noCardapio = new Set(c.secoes.flatMap((s) => s.itens.map((i) => i.pratoId)))
-  const fora = det.elegiveis.filter((p) => !noCardapio.has(p.id))
-  const nomeDe = (pratoId: string): string => det.elegiveis.find((p) => p.id === pratoId)?.nome ?? e.pratos.find((d) => d.dados.id === pratoId)?.dados.nome ?? 'Prato excluído'
+  const fora = elegiveis.filter((p) => !noCardapio.has(p.id))
+  const nomeDe = (pratoId: string): string => elegiveis.find((p) => p.id === pratoId)?.nome ?? e.pratos.find((d) => d.dados.id === pratoId)?.dados.nome ?? 'Prato excluído'
   const L = c.layout
   const mudarLayout = (p: Partial<Layout>): void => mudar({ ...c, layout: { ...L, ...p } })
   const mudarSecao = (i: number, s: Cardapio['secoes'][number]): void => mudar({ ...c, secoes: c.secoes.map((x, k) => (k === i ? s : x)) })
 
   const publicar = async (): Promise<void> => {
     try {
-      await salvarAgora()
+      // Sem salvar antes, iria para o ar a versão antiga. Se o servidor recusou a mudança, o motivo já está na tela.
+      if (!(await salvarAgora())) {
+        if (faltaSalvar()) avisar('Não publiquei porque suas últimas mudanças ainda não foram salvas. Confira a conexão e tente de novo.', 'erro')
+        return
+      }
       const r = await api<{ numero: number }>('POST', `/api/cardapios/${c.id}/publicar`)
       avisar(`Versão ${r.numero} publicada. O link e o QR code já mostram esta versão.`)
       await carregar()
@@ -147,10 +106,9 @@ export function Editor({ id }: { id: string }) {
   }
   const arquivar = async (): Promise<void> => {
     if (!confirm('Arquivar este cardápio? O link público deixa de funcionar.')) return
-    await salvarAgora()
     mudar({ ...c, arquivado: true })
-    await salvarAgora()
-    location.hash = '#/cardapios'
+    if (await salvarAgora()) location.hash = '#/cardapios'
+    else if (faltaSalvar()) avisar('O cardápio ainda não foi arquivado e o link público continua aberto. O app tenta de novo sozinho.', 'erro')
   }
 
   return (
@@ -159,7 +117,7 @@ export function Editor({ id }: { id: string }) {
       <div className="titulo-prato">
         <input className="nome-prato" aria-label="Nome do cardápio" value={c.nome} maxLength={120} onChange={(ev) => mudar({ ...c, nome: ev.target.value })} />
         <span className="chip">{fmt.nome}</span>
-        <span className="salvo-cardapio" role="status">{salvando ? 'Salvando…' : 'Salvo'}</span>
+        <span className={`salvo-cardapio ${salvamento}`} role="status">{NOME_SALVO[salvamento]}</span>
       </div>
 
       {det.publicado && det.mudancas.length > 0 && (
@@ -269,10 +227,10 @@ export function Editor({ id }: { id: string }) {
                 </span>
               </div>
             )}
-            {det.versoes.length > 0 && (
+            {versoes.length > 0 && (
               <details className="versoes">
-                <summary>Versões publicadas ({det.versoes.length})</summary>
-                <ul>{det.versoes.map((v) => <li key={v.id}>Versão {v.numero}, por {v.publicado_por} em {dataHora(v.publicado_em)}</li>)}</ul>
+                <summary>Versões publicadas ({versoes.length})</summary>
+                <ul>{versoes.map((v) => <li key={v.id}>Versão {v.numero}, por {v.publicado_por} em {dataHora(v.publicado_em)}</li>)}</ul>
               </details>
             )}
             <button className="discreto arquivar" onClick={() => void arquivar()}>Arquivar cardápio</button>

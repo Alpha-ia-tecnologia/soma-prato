@@ -16,7 +16,7 @@ Outros perfis que o app atende (do requisito funcional):
 - Nutricionista responsável técnica (RT): confere e aprova a tabela nutricional; autoriza ajustes nos valores.
 - Gestor ou financeiro: consulta custos, valida o preço de venda e as margens.
 - Operador de cozinha: escolhe o prato, preenche lote e datas e imprime a etiqueta.
-- Administrador: cadastra empresa, unidades, usuários, impressoras e parâmetros.
+- Administrador (em geral, o dono): monta fichas e preços e cadastra empresa, unidades, usuários, impressoras e parâmetros. Só não aprova a tabela nem ajusta valores à mão: isso é da RT.
 
 Uma conta pode ter vários restaurantes e troca entre eles com o mesmo login.
 

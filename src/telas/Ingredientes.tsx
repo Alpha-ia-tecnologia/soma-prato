@@ -4,7 +4,7 @@ import { numero } from '../../shared/arredondar.ts'
 import { composicaoEfetiva, precoAtual, precoPorGrama } from '../../shared/calculo.ts'
 import type { Falta } from '../../shared/calculo.ts'
 import { ALERGENICOS, nomeAlergenico, nomeNutriente, type AlergenicoId } from '../../shared/norma.ts'
-import { CHAVES_COMPOSICAO, novoIngrediente, type ChaveComposicao, type Ingrediente } from '../../shared/tipos.ts'
+import { CHAVES_COMPOSICAO, EDITA_FICHA, MEXE_NO_PRECO, novoIngrediente, type ChaveComposicao, type Ingrediente } from '../../shared/tipos.ts'
 import { ir } from '../App.tsx'
 import { useApp } from '../estado.tsx'
 import { brl, Campo, data, Numero, Segmentos } from '../ui.tsx'
@@ -53,9 +53,9 @@ export function TelaIngredientes() {
       <a className="voltar so-celular" href="#/mais">Mais</a>
       <div className="cabecalho">
         <h1>Ingredientes</h1>
-        {pode('rt') && <button className={novo ? '' : 'primario'} aria-expanded={novo || !todos.length} onClick={() => setNovo(!novo)}><Icone nome="mais_sinal" /> Novo ingrediente</button>}
+        {pode(...EDITA_FICHA) && <button className={novo ? '' : 'primario'} aria-expanded={novo || !todos.length} onClick={() => setNovo(!novo)}><Icone nome="mais_sinal" /> Novo ingrediente</button>}
       </div>
-      {pode('rt') && (novo || !todos.length) && (
+      {pode(...EDITA_FICHA) && (novo || !todos.length) && (
         <div className="bloco novo-ingrediente">
           <h2>Trazer da TACO</h2>
           <p className="explica">A Tabela Brasileira de Composição de Alimentos tem 592 alimentos. O app completa o que ela não traz com estimativas marcadas, para você conferir.</p>
@@ -104,7 +104,7 @@ export function TelaIngrediente({ id }: { id: string }) {
   const [abertas, setAbertas] = useState<Set<string>>(new Set())
   const ing = ctx.ingredientes.get(id)
   if (!ing) return <div className="pagina"><p>Ingrediente não encontrado. <a href="#/ingredientes">Voltar</a></p></div>
-  const rt = pode('rt')
+  const edita = pode(...EDITA_FICHA)
   const muda = (f: (x: Ingrediente) => void): void => {
     const novo = structuredClone(ing)
     f(novo)
@@ -133,7 +133,7 @@ export function TelaIngrediente({ id }: { id: string }) {
     {
       id: 'composicao', nome: `Composição em ${base}`, visivel: true,
       resumo: faltam ? `${faltam} ${faltam === 1 ? 'valor' : 'valores'} sem informar` : estimados ? `Completa, ${estimados} ${estimados === 1 ? 'estimado' : 'estimados'}` : 'Completa',
-      conteudo: () => <>{rt && <LeitorRotulo ing={ing} mudar={muda} />}<fieldset disabled={!rt} className="sem-borda"><div className="bloco">
+      conteudo: () => <>{edita && <LeitorRotulo ing={ing} mudar={muda} />}<fieldset disabled={!edita} className="sem-borda"><div className="bloco">
         <p className="explica">Deixe vazio o que você não sabe: o app pergunta antes de aprovar. Zero é zero de verdade.</p>
         {avisos.length > 0 && <ul className="avisos">{avisos.map((a) => <li key={a}>{a}</li>)}</ul>}
         <table className="tabela-composicao">
@@ -145,7 +145,7 @@ export function TelaIngrediente({ id }: { id: string }) {
       return (
         <tr key={k}>
           <th scope="row">{nomeNutriente(k)}</th>
-          <td><Numero valor={v.v} mudar={(n) => muda((x) => { x.composicao[k as ChaveComposicao] = { ...x.composicao[k as ChaveComposicao], v: n, estimado: n === null ? false : x.composicao[k as ChaveComposicao].estimado, fonte: x.composicao[k as ChaveComposicao].fonte || `Informado por ${e.usuario.nome}` } })} sufixo={k === 'energia' ? 'kcal' : k === 'sodio' ? 'mg' : 'g'} placeholder={deduzido ? `${numero(c[k].v!)} (${c[k].fonte.toLowerCase()})` : k === 'energia' ? 'calculada' : ''} falta={k !== 'energia' && !deduzido} rotulo={nomeNutriente(k)} largura="11rem" /></td>
+          <td><Numero valor={v.v} mudar={(n) => muda((x) => { x.composicao[k as ChaveComposicao] = { ...x.composicao[k as ChaveComposicao], v: n, estimado: n === null ? false : x.composicao[k as ChaveComposicao].estimado, fonte: x.composicao[k as ChaveComposicao].fonte || `Informado por ${e.usuario.nome}` } })} semMilhar={k !== 'sodio'} sufixo={k === 'energia' ? 'kcal' : k === 'sodio' ? 'mg' : 'g'} placeholder={deduzido ? `${numero(c[k].v!)} (${c[k].fonte.toLowerCase()})` : k === 'energia' ? 'calculada' : ''} falta={k !== 'energia' && !deduzido} rotulo={nomeNutriente(k)} largura="11rem" /></td>
           <td><input value={v.fonte} onChange={(ev) => muda((x) => { x.composicao[k as ChaveComposicao].fonte = ev.target.value })} aria-label={`Fonte de ${nomeNutriente(k)}`} maxLength={200} /></td>
           <td><input type="checkbox" checked={v.estimado} onChange={(ev) => muda((x) => { x.composicao[k as ChaveComposicao].estimado = ev.target.checked })} aria-label={`${nomeNutriente(k)} é estimado`} /></td>
         </tr>
@@ -160,7 +160,7 @@ export function TelaIngrediente({ id }: { id: string }) {
     {
       id: 'alergenicos', nome: 'Alergênicos e glúten', visivel: true,
       resumo: `${nomesAlerg.length ? `Contém ${nomesAlerg.join(', ')}` : 'Nenhum alergênico'}. ${ing.gluten ? 'Com glúten' : 'Sem glúten'}${ing.conferido ? '' : '. A conferir'}`,
-      conteudo: () => <fieldset disabled={!rt} className="sem-borda"><div className="bloco">
+      conteudo: () => <fieldset disabled={!edita} className="sem-borda"><div className="bloco">
         <p className="explica">RDC 26/2015. "Derivados" é quando entra algo feito do alimento, como manteiga (leite) ou maionese (ovo).</p>
         <div className="grade-alergenicos">
           {ALERGENICOS.map((x) => (
@@ -204,9 +204,9 @@ export function TelaIngrediente({ id }: { id: string }) {
     {
       id: 'rendimento', nome: 'Rendimento', visivel: true,
       resumo: `Fator de correção ${numero(ing.fatorCorrecao, 2)}${ing.preparos.length ? `, ${ing.preparos.length} ${ing.preparos.length === 1 ? 'modo de preparo' : 'modos de preparo'}` : ''}`,
-      conteudo: () => <fieldset disabled={!rt} className="sem-borda"><div className="bloco">
+      conteudo: () => <fieldset disabled={!edita} className="sem-borda"><div className="bloco">
         <div className="campos-linha">
-          <Campo rotulo="Fator de correção" ajuda="Peso comprado ÷ peso limpo. Ex.: cebola 1,1; abacaxi 1,9. Entra só no custo.">{(i) => <Numero id={i} valor={ing.fatorCorrecao} mudar={(v) => v !== null && v >= 1 && muda((x) => { x.fatorCorrecao = v })} sufixo="×" largura="7rem" />}</Campo>
+          <Campo rotulo="Fator de correção" ajuda="Peso comprado ÷ peso limpo. Ex.: cebola 1,1; abacaxi 1,9. Entra só no custo.">{(i) => <Numero id={i} semMilhar valor={ing.fatorCorrecao} mudar={(v) => v !== null && v >= 1 && muda((x) => { x.fatorCorrecao = v })} sufixo="×" largura="7rem" />}</Campo>
         </div>
         <h3>Como fica depois de pronto</h3>
         <p className="explica">Peso pronto ÷ peso cru. Arroz cozido: cerca de 2,5. Carne grelhada: cerca de 0,7.</p>
@@ -214,7 +214,7 @@ export function TelaIngrediente({ id }: { id: string }) {
           {ing.preparos.map((p, n) => (
     <li key={n}>
       <input value={p.nome} onChange={(ev) => muda((x) => { x.preparos[n]!.nome = ev.target.value })} aria-label="Modo de preparo" maxLength={60} />
-      <Numero valor={p.fator} mudar={(v) => v && muda((x) => { x.preparos[n]!.fator = v })} sufixo="×" rotulo="Fator" largura="6rem" />
+      <Numero semMilhar valor={p.fator} mudar={(v) => v && muda((x) => { x.preparos[n]!.fator = v })} sufixo="×" rotulo="Fator" largura="6rem" />
       <button className="discreto pequeno" onClick={() => muda((x) => { x.preparos.splice(n, 1) })}>Retirar</button>
     </li>
           ))}
@@ -225,7 +225,7 @@ export function TelaIngrediente({ id }: { id: string }) {
     {
       id: 'identificacao', nome: 'Identificação', visivel: true,
       resumo: `${ing.categoria || 'Sem categoria'}, composição de ${base} ${ing.estado === 'pronto' ? 'pronto' : 'cru'}`,
-      conteudo: () => <fieldset disabled={!rt} className="sem-borda"><div className="bloco">
+      conteudo: () => <fieldset disabled={!edita} className="sem-borda"><div className="bloco">
         <div className="campos-linha">
           <Campo rotulo="Nome na lista de ingredientes do rótulo">{(i) => <input id={i} value={ing.nomeRotulo} onChange={(ev) => muda((x) => { x.nomeRotulo = ev.target.value })} maxLength={200} />}</Campo>
           <Campo rotulo="Categoria">{(i) => <input id={i} value={ing.categoria} onChange={(ev) => muda((x) => { x.categoria = ev.target.value })} maxLength={80} />}</Campo>
@@ -233,7 +233,7 @@ export function TelaIngrediente({ id }: { id: string }) {
         <div className="campos-linha">
           <Campo rotulo="A composição é por">{() => <Segmentos rotulo="Base" valor={ing.base} opcoes={[['100g', '100 g'], ['100ml', '100 ml']]} mudar={(v) => muda((x) => { x.base = v })} />}</Campo>
           <Campo rotulo="do alimento">{() => <Segmentos rotulo="Estado da composição" valor={ing.estado} opcoes={[['cru', 'cru'], ['pronto', 'pronto']]} mudar={(v) => muda((x) => { x.estado = v })} />}</Campo>
-          <Campo rotulo="Peso de 1 ml" ajuda="Para usar em ml ou L.">{(i) => <Numero id={i} valor={ing.densidade} mudar={(v) => muda((x) => { x.densidade = v || null })} sufixo="g" largura="7rem" />}</Campo>
+          <Campo rotulo="Peso de 1 ml" ajuda="Para usar em ml ou L.">{(i) => <Numero id={i} semMilhar valor={ing.densidade} mudar={(v) => muda((x) => { x.densidade = v || null })} sufixo="g" largura="7rem" />}</Campo>
           <Campo rotulo="Peso de 1 unidade" ajuda="Para usar em unidades.">{(i) => <Numero id={i} valor={ing.pesoUnidade} mudar={(v) => muda((x) => { x.pesoUnidade = v || null })} sufixo="g" largura="7rem" />}</Campo>
         </div>
         </div></fieldset>,
@@ -244,7 +244,7 @@ export function TelaIngrediente({ id }: { id: string }) {
     <div className="pagina pagina-ingrediente">
       <a className="voltar" href="#/ingredientes">Ingredientes</a>
       <div className="titulo-prato">
-        {rt ? <input className="nome-prato" value={ing.nome} aria-label="Nome do ingrediente" onChange={(ev) => muda((x) => { x.nome = ev.target.value })} onBlur={(ev) => !ev.target.value.trim() && muda((x) => { x.nome = 'Sem nome' })} /> : <h1 className="nome-prato">{ing.nome}</h1>}
+        {edita ? <input className="nome-prato" value={ing.nome} aria-label="Nome do ingrediente" onChange={(ev) => muda((x) => { x.nome = ev.target.value })} onBlur={(ev) => !ev.target.value.trim() && muda((x) => { x.nome = 'Sem nome' })} /> : <h1 className="nome-prato">{ing.nome}</h1>}
         {ing.tacoId && <span className="chip">TACO {ing.tacoId}</span>}
       </div>
       {pratos.length > 0 && <p className="explica">Usado em: {pratos.map((p, n) => <span key={p.id}>{n ? ', ' : ''}<a href={`#/prato/${p.id}`}>{p.nome}</a></span>)}. Mudar este ingrediente muda a tabela desses pratos, e os aprovados voltam para aprovação.</p>}
@@ -258,7 +258,7 @@ export function TelaIngrediente({ id }: { id: string }) {
         </div>
       </div>
 
-      {rt && (
+      {edita && (
         <p className="arquivar">
           <button className="discreto" onClick={() => { muda((x) => { x.arquivado = true }); ir('ingredientes') }} disabled={pratos.length > 0}>Arquivar ingrediente</button>
           {pratos.length > 0 && <span className="ajuda"> Tire dos pratos antes de arquivar.</span>}
@@ -273,17 +273,17 @@ const igual = (x: Falta, y: Falta): boolean => x.tipo === y.tipo && ('chave' in 
 /** O que falta neste ingrediente, do jeito das perguntas da ficha. A pergunta fica na tela até a pessoa dizer que terminou. */
 function GuiaIngrediente({ ing, corrigir }: { ing: Ingrediente; corrigir: () => void }) {
   const { pode } = useApp()
-  const rt = pode('rt')
+  const edita = pode(...EDITA_FICHA)
   const c = composicaoEfetiva(ing)
   const vivas: Falta[] = [
-    ...(rt && !ing.conferido ? [{ tipo: 'conferir', ingredienteId: ing.id } as Falta] : []),
-    ...(rt ? CHAVES_COMPOSICAO.filter((k) => k !== 'energia' && c[k].v === null).map((k) => ({ tipo: 'nutriente', ingredienteId: ing.id, chave: k }) as Falta) : []),
-    ...(pode('rt', 'gestor') && !ing.precos.length ? [{ tipo: 'preco', ingredienteId: ing.id } as Falta] : []),
+    ...(edita && !ing.conferido ? [{ tipo: 'conferir', ingredienteId: ing.id } as Falta] : []),
+    ...(edita ? CHAVES_COMPOSICAO.filter((k) => k !== 'energia' && c[k].v === null).map((k) => ({ tipo: 'nutriente', ingredienteId: ing.id, chave: k }) as Falta) : []),
+    ...(pode(...MEXE_NO_PRECO) && !ing.precos.length ? [{ tipo: 'preco', ingredienteId: ing.id } as Falta] : []),
   ]
   const [fixas, setFixas] = useState<Falta[]>(vivas)
   const todas = [...fixas, ...vivas.filter((f) => !fixas.some((g) => igual(f, g)))]
   if (!todas.length) {
-    const doRt = rt ? [] : pendencias(ing).filter((p) => p !== 'sem preço')
+    const doRt = edita ? [] : pendencias(ing).filter((p) => p !== 'sem preço')
     return (
       <section className={`guia concluida${doRt.length ? '' : ' pronta'}`} aria-label="O que falta">
         <p>{doRt.length ? `Faltam respostas do RT: ${doRt.join(', ')}.` : 'Tudo informado. As fichas com este ingrediente usam estes valores.'}</p>
@@ -300,7 +300,7 @@ function GuiaIngrediente({ ing, corrigir }: { ing: Ingrediente; corrigir: () => 
         <span className={`guia-conta${n ? '' : ' ok'}`} aria-live="polite">{n ? `${n} ${n === 1 ? 'resposta' : 'respostas'}` : 'Tudo respondido'}</span>
       </div>
       <div className={`guia-corpo${n ? '' : ' respondida'}`}>
-        <PerguntaIngrediente ing={ing} faltas={todas} editar={rt} naPropriaPagina={{ corrigir }} />
+        <PerguntaIngrediente ing={ing} faltas={todas} editar={edita} naPropriaPagina={{ corrigir }} />
       </div>
       {!n && (
         <div className="guia-botoes">

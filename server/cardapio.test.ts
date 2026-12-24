@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { analisar, assinatura } from '../shared/analise.ts'
 import { PARAMETROS_PADRAO } from '../shared/norma.ts'
-import type { Cardapio } from '../shared/cardapio.ts'
+import { novoCardapio, type Cardapio } from '../shared/cardapio.ts'
 import type { Ingrediente, Prato } from '../shared/tipos.ts'
 import { criarApp } from './app.ts'
 import { bancoDeTeste, encerrarPool } from './pg/teste.ts'
@@ -183,4 +183,46 @@ test('paleta pelo logo e perfis', async () => {
   const olga = (await chamar('POST', '/api/entrar', { login: 'olga', senha: 'segredo1' })).cookie
   assert.equal((await chamar('GET', '/api/cardapios', undefined, olga)).status, 403)
   assert.deepEqual((await chamar('GET', '/api/estado', undefined, olga)).dados.validacoes, {})
+})
+
+test('preço validado vai para o cardápio no ar sem levar o rascunho junto', async () => {
+  const { chamar, adm, estado } = await novoApp()
+  const e = await estado()
+  const doc = e.pratos.find((p) => p.dados.nome.startsWith('Salmão'))!
+  const s = doc.dados
+  const an = analisar(s, ctx(e), PARAMETROS_PADRAO, 0.35)
+  const antigo = an.custo.sugerido!
+  await chamar('POST', `/api/pratos/${s.id}/aprovar`, { assinatura: assinatura(s, an), avisosRevisados: true }, adm)
+  await chamar('POST', `/api/pratos/${s.id}/validar-preco`, { preco: antigo }, adm)
+  const base = novoCardapio('c1', 'abcdefgh1234', 'fit', 'a4')
+  const cd: Cardapio = { ...base, nome: 'Almoço', titulo: 'Título no ar', secoes: [{ id: 's1', titulo: 'Pratos', itens: [{ pratoId: s.id, destaque: false }] }] }
+  assert.equal((await chamar('PUT', '/api/cardapios/c1', { dados: cd, rev: 0 }, adm)).status, 200)
+  // Nunca publicado: não há nada no ar para atualizar.
+  assert.deepEqual((await chamar('GET', `/api/pratos/${s.id}/precos-no-ar`, undefined, adm)).dados, [])
+  assert.equal((await chamar('POST', '/api/cardapios/c1/publicar-preco', { pratoId: s.id }, adm)).status, 404)
+  assert.equal((await chamar('POST', '/api/cardapios/c1/publicar', undefined, adm)).status, 200)
+  assert.deepEqual((await chamar('GET', `/api/pratos/${s.id}/precos-no-ar`, undefined, adm)).dados, [], 'preço igual não pede nada')
+
+  // Alguém começa a mexer no cardápio e não termina; o preço muda e é validado.
+  assert.equal((await chamar('PUT', '/api/cardapios/c1', { dados: { ...cd, titulo: 'Rascunho pela metade' }, rev: 1 }, adm)).status, 200)
+  const novo = structuredClone(s)
+  novo.preco.praticado = 59.9
+  assert.equal((await chamar('PUT', `/api/pratos/${s.id}`, { dados: novo, rev: doc.rev }, adm)).status, 200)
+  assert.equal((await chamar('POST', `/api/pratos/${s.id}/validar-preco`, { preco: 59.9 }, adm)).status, 200)
+  assert.deepEqual((await chamar('GET', `/api/pratos/${s.id}/precos-no-ar`, undefined, adm)).dados, [{ id: 'c1', nome: 'Almoço', preco: antigo }])
+
+  const pub = await chamar('POST', '/api/cardapios/c1/publicar-preco', { pratoId: s.id }, adm)
+  assert.equal(pub.status, 200, JSON.stringify(pub.dados))
+  assert.equal(pub.dados.numero, 2)
+  const noAr = (await chamar('GET', '/publico/cardapio/abcdefgh1234')).dados
+  assert.equal(noAr.pronto.secoes[0].itens[0].preco, 59.9)
+  assert.equal(noAr.pronto.titulo, 'Título no ar', 'o rascunho não foi publicado')
+  assert.deepEqual((await chamar('GET', `/api/pratos/${s.id}/precos-no-ar`, undefined, adm)).dados, [])
+  // Um segundo clique não cria outra versão.
+  assert.equal((await chamar('POST', '/api/cardapios/c1/publicar-preco', { pratoId: s.id }, adm)).dados.numero, 2)
+
+  await chamar('PUT', '/api/usuarios/olga', { nome: 'Olga', login: 'olga', senha: 'segredo1', perfis: ['operador'], unidades: [], ativo: true }, adm)
+  const olga = (await chamar('POST', '/api/entrar', { login: 'olga', senha: 'segredo1' })).cookie
+  assert.equal((await chamar('GET', `/api/pratos/${s.id}/precos-no-ar`, undefined, olga)).status, 403)
+  assert.equal((await chamar('POST', '/api/cardapios/c1/publicar-preco', { pratoId: s.id }, olga)).status, 403)
 })

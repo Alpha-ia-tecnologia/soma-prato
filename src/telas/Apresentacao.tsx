@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { precoParaCmv } from '../../shared/preco.ts'
-import { brl, lerNumero } from '../ui.tsx'
+import { lerNumero } from '../../shared/arredondar.ts'
+import { brl } from '../ui.tsx'
 import { Icone } from '../icones.tsx'
 import prato from './apresentacao/prato.webp'
 import './apresentacao/apresentacao.css'

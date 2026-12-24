@@ -217,6 +217,7 @@ function SecaoUsuarios() {
           </div>
           <fieldset className="marcas">
             <legend>Pode</legend>
+            <p className="ajuda">Administração faz tudo, menos aprovar a tabela e ajustar valores à mão. Isso é só da RT.</p>
             {PERFIS.map((p) => (
               <label key={p} className="marcar"><input type="checkbox" checked={editando.perfis.includes(p)} onChange={(ev) => setEditando({ ...editando, perfis: ev.target.checked ? [...editando.perfis, p] : editando.perfis.filter((x) => x !== p) })} /> {NOME_PERFIL[p]}</label>
             ))}

@@ -6,7 +6,7 @@ import { z } from 'zod'
 import { sugerir, type Candidato, type Sugestao } from '../shared/busca.ts'
 import { valoresPor100 } from '../shared/fornecedor.ts'
 import { converterMedida, type Conversao } from '../shared/medidas.ts'
-import type { Prato } from '../shared/tipos.ts'
+import { EDITA_FICHA, MEXE_NO_PRECO, type Prato } from '../shared/tipos.ts'
 import { auditar, agora, gravarConfig, json, lerConfig, type Banco } from './db.ts'
 import type { Mapeamento } from '../shared/planilha.ts'
 import { contexto, TACO } from './estado.ts'
@@ -131,7 +131,7 @@ export function rotasEntrada(app: Hono<Vars>, db: Banco, o: OpcoesEntrada): Ferr
 
   app.post('/api/arquivos', async (c) => {
     const u = c.get('u')
-    exigir(u, 'rt', 'gestor')
+    exigir(u, ...MEXE_NO_PRECO)
     const form = await c.req.parseBody().catch(() => null)
     const f = form?.arquivo
     if (!(f instanceof File)) throw new Erro(400, 'Envie um arquivo.')
@@ -152,7 +152,7 @@ export function rotasEntrada(app: Hono<Vars>, db: Banco, o: OpcoesEntrada): Ferr
 
   /** Mapeamento de colunas lembrado pelo cabeçalho da planilha (RF-11). */
   app.put('/api/mapeamentos', async (c) => {
-    exigir(c.get('u'), 'rt')
+    exigir(c.get('u'), ...EDITA_FICHA)
     const d = await corpo(c, z.object({ assinatura: z.string().min(1).max(2000), mapa: z.object({ produto: z.number().int().min(0), qtd: z.number().int().min(0).nullable(), unidade: z.number().int().min(0).nullable(), preco: z.number().int().min(0).nullable() }) }))
     const todos = { ...(await mapeamentos(db)), [d.assinatura]: d.mapa }
     // Guarda só os 100 mais recentes.
@@ -161,21 +161,21 @@ export function rotasEntrada(app: Hono<Vars>, db: Banco, o: OpcoesEntrada): Ferr
   })
 
   app.post('/api/sugestoes', async (c) => {
-    exigir(c.get('u'), 'rt', 'gestor')
+    exigir(c.get('u'), ...MEXE_NO_PRECO)
     const { nomes, pratoId } = await corpo(c, z.object({ nomes: z.array(z.string().max(200)).max(300), pratoId: z.string().optional() }))
     const base = await candidatos(db, pratoId)
     return c.json(Object.fromEntries(nomes.map((n) => [n, sugerir([n], base)])))
   })
 
   app.post('/api/ia/transcrever', async (c) => {
-    exigir(c.get('u'), 'rt')
+    exigir(c.get('u'), ...EDITA_FICHA)
     const { arquivoId } = await corpo(c, z.object({ arquivoId: z.string() }))
     return c.json({ texto: await transcrever(arquivoId) })
   })
 
   app.post('/api/ia/receita', async (c) => {
     const u = c.get('u')
-    exigir(u, 'rt')
+    exigir(u, ...EDITA_FICHA)
     const d = await corpo(c, z.object({ pratoId: z.string(), arquivoIds: z.array(z.string()).max(10), texto: z.string().max(20000).optional() }))
     const l = leitor()
     let texto = d.texto?.trim() ?? ''
@@ -195,7 +195,7 @@ export function rotasEntrada(app: Hono<Vars>, db: Banco, o: OpcoesEntrada): Ferr
 
   app.post('/api/ia/rotulo', async (c) => {
     const u = c.get('u')
-    exigir(u, 'rt')
+    exigir(u, ...EDITA_FICHA)
     const d = await corpo(c, z.object({ ingredienteId: z.string(), arquivoIds: z.array(z.string()).min(1).max(4) }))
     const l = leitor()
     const blocos = await blocosDe(d.arquivoIds)
@@ -205,7 +205,7 @@ export function rotasEntrada(app: Hono<Vars>, db: Banco, o: OpcoesEntrada): Ferr
 
   app.post('/api/ia/conversa', async (c) => {
     const u = c.get('u')
-    exigir(u, 'rt')
+    exigir(u, ...EDITA_FICHA)
     const d = await corpo(c, z.object({
       pratoId: z.string(),
       mensagens: z.array(z.object({ de: z.enum(['usuario', 'app']), texto: z.string().max(4000) })).min(1).max(40),

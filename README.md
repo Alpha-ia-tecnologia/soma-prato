@@ -35,6 +35,7 @@ Outros comandos:
 - `npm run pg:criar` cria o banco indicado em `BANCO_URL`.
 - `npm run migrar -- <app.db> <pasta-arquivos>` traz um restaurante do `app.db` antigo (SQLite) para o Postgres.
 - `npm run plataforma -- lista` lista os restaurantes. Também aceita `situacao <apelido> <teste|ativa|suspensa>` e `plano <apelido> <plano>`.
+- `npm run planilhas:conferir` lista as fichas importadas de planilha antes da correção dos decimais que ainda têm peso ou preço errado (0,125 kg lido como 125 kg). Só lê: não altera nada. Rode no servidor, com a mesma `BANCO_URL` e a mesma pasta `ARQUIVOS`, porque ele compara com as planilhas originais. Sem elas, aponta só o que foge do comum.
 
 Os planos limitam as chamadas de IA por mês. O plano `teste` permite 60 de leitura e conversa (Claude), 60 de transcrição de áudio e 10 ilustrações. O plano `interno` não tem limite. Os valores ficam em `server/plataforma/planos.ts`.
 
@@ -167,8 +168,8 @@ O código do app está em `app-celular/` (Expo). Para gerar um APK novo: `cd app
 
   | Perfil | O que faz |
   |---|---|
-  | Administração | empresa, equipe, unidades, parâmetros |
-  | RT | ficha técnica e aprovação |
+  | Administração | tudo, menos aprovar a tabela e ajustar valores à mão: fichas, preços, etiquetas, cardápios, equipe e parâmetros |
+  | RT | ficha técnica, ajuste de valores e aprovação |
   | Gestão | só preços |
   | Operação | só imprime; muda lote, datas e quantidade, e não vê custos |
 

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { ABA_ANTIGA, api, definirEmpresaDaAba } from './api.ts'
 import { ProvedorEstado, useApp, type Conta, type EstadoServidor, type Inicio } from './estado.tsx'
+import type { SituacaoFila } from './fila.ts'
 import { Campo } from './ui.tsx'
 import { TelaPratos } from './telas/Pratos.tsx'
 import { TelaAssistente } from './telas/Assistente.tsx'
@@ -162,10 +163,34 @@ export const iniciais = (nome: string): string => {
   return ((p[0]?.[0] ?? '') + (p.length > 1 ? p[p.length - 1]![0] : '')).toUpperCase()
 }
 
-function Moldura({ sair }: { sair: () => void }) {
-  const { e, aviso, salvando, conta } = useApp()
+const NOME_SALVO: Record<SituacaoFila, string> = { salvo: 'Tudo salvo', salvando: 'Salvando…', 'nao-salvo': 'Não salvo' }
+const Salvo = ({ situacao }: { situacao: SituacaoFila }) => <span className={`salvo ${situacao}`} role="status">{NOME_SALVO[situacao]}</span>
+
+/** Fica na tela até o servidor confirmar. O app tenta de novo sozinho; o botão é para quem não quer esperar. */
+function FaixaNaoSalvo() {
+  const { salvarAgora } = useApp()
+  const [tentando, setTentando] = useState(false)
+  const tentar = async (): Promise<void> => {
+    setTentando(true)
+    await salvarAgora()
+    setTentando(false)
+  }
+  return (
+    <div className="faixa-nao-salvo" role="alert">
+      <p>Suas últimas mudanças ainda não foram salvas. O app tenta de novo sozinho. Não feche esta página.</p>
+      <button disabled={tentando} onClick={() => void tentar()}>{tentando ? 'Tentando…' : 'Tentar agora'}</button>
+    </div>
+  )
+}
+
+function Moldura({ sair: encerrar }: { sair: () => void }) {
+  const { e, aviso, avisar, salvamento, salvarAgora, conta } = useApp()
   const rota = useRota()
   const { principais, outras } = useSecoes()
+  const sair = async (): Promise<void> => {
+    if (await salvarAgora()) encerrar()
+    else avisar('Não saí da conta porque suas últimas mudanças ainda não foram salvas. Confira a conexão e tente de novo.', 'erro')
+  }
   const [secao] = rota
   let tela
   if (secao === 'nova') tela = <TelaAssistente />
@@ -180,7 +205,7 @@ function Moldura({ sair }: { sair: () => void }) {
   else if (secao === 'relatorios') tela = <TelaRelatorios aba={rota[1]} />
   else if (secao === 'ajustes') tela = <TelaAjustes grupo={rota[1]} />
   else if (secao === 'conta') tela = <TelaConta />
-  else if (secao === 'mais') tela = <TelaMais sair={sair} />
+  else if (secao === 'mais') tela = <TelaMais sair={() => void sair()} />
   else tela = <TelaInicio />
   const atual = secao === 'pratos' && rota[1] === 'preparos' ? 'mais' : (DESTINO[secao ?? 'inicio'] ?? 'mais')
   const menu: Secao[] = [...principais, { id: 'mais', nome: 'Mais', icone: 'mais', href: '#/mais' }]
@@ -209,7 +234,7 @@ function Moldura({ sair }: { sair: () => void }) {
           <ul>{outras.filter((m) => m.id !== 'conta').map(itemLateral)}</ul>
         </nav>
         <div className="rodape-lateral">
-          <span className={`salvo${salvando ? ' salvando' : ''}`} role="status">{salvando ? 'Salvando…' : 'Tudo salvo'}</span>
+          <Salvo situacao={salvamento} />
           <a className="quem-lateral" href="#/conta" aria-current={noLateral === 'conta' ? 'page' : undefined}>
             <span className="avatar">{iniciais(e.usuario.nome)}</span>
             <span className="quem-texto">
@@ -217,7 +242,7 @@ function Moldura({ sair }: { sair: () => void }) {
               <span className="quem-detalhe">Minha conta</span>
             </span>
           </a>
-          <button className="discreto sair-lateral" onClick={sair}><Icone nome="sair" /> Sair</button>
+          <button className="discreto sair-lateral" onClick={() => void sair()}><Icone nome="sair" /> Sair</button>
         </div>
       </aside>
       <header className="topo">
@@ -228,10 +253,11 @@ function Moldura({ sair }: { sair: () => void }) {
         {conta.empresas.length > 1 && <SeletorRestaurante />}
         <nav className="menu-topo" aria-label="Seções">{links}</nav>
         <div className="quem">
-          <span className={`salvo${salvando ? ' salvando' : ''}`} role="status">{salvando ? 'Salvando…' : 'Tudo salvo'}</span>
+          <Salvo situacao={salvamento} />
           <a className="avatar" href="#/conta" title={`${e.usuario.nome}: minha conta`} aria-label={`${e.usuario.nome}: minha conta`}>{iniciais(e.usuario.nome)}</a>
         </div>
       </header>
+      {salvamento === 'nao-salvo' && <FaixaNaoSalvo />}
       {conta.empresaAtual.situacao === 'suspensa' && (
         <div className="faixa-suspensa" role="status">
           Restaurante só para consulta. O período de teste acabou ou a assinatura está em aberto. Você ainda pode consultar tudo.
@@ -318,7 +344,7 @@ function Entrar({ pronto }: { pronto: () => void }) {
 export const chaveAvisoLogin = (contaId: string): string => `somaprato:aviso-login:${contaId}`
 
 function CriarConta({ pronto }: { pronto: () => void }) {
-  const [f, setF] = useState({ empresa: '', nome: '', login: '', senha: '', rt: true, exemplos: true })
+  const [f, setF] = useState({ empresa: '', nome: '', login: '', senha: '', rt: false, exemplos: true })
   const [erro, setErro] = useState<string | null>(null)
   const enviar = async (ev: FormEvent): Promise<void> => {
     ev.preventDefault()
@@ -342,7 +368,10 @@ function CriarConta({ pronto }: { pronto: () => void }) {
         <Campo rotulo="Seu nome">{(id) => <input id={id} value={f.nome} onChange={muda('nome')} required />}</Campo>
         <Campo rotulo="E-mail ou usuário para entrar" ajuda="Sem e-mail, seu login vira o nome seguido de @ e o apelido do restaurante, por exemplo maria@casa-verde. Mostramos o login completo depois do cadastro.">{(id) => <input id={id} value={f.login} onChange={muda('login')} required minLength={2} maxLength={120} autoComplete="username" />}</Campo>
         <Campo rotulo="Senha" ajuda="Pelo menos 6 caracteres." erro={erro}>{(id) => <input id={id} type="password" value={f.senha} onChange={muda('senha')} required minLength={6} autoComplete="new-password" />}</Campo>
-        <label className="marcar"><input type="checkbox" checked={f.rt} onChange={(ev) => setF({ ...f, rt: ev.target.checked })} /> Sou também a nutricionista responsável técnica (RT)</label>
+        <label className="marcar">
+          <input type="checkbox" checked={f.rt} onChange={(ev) => setF({ ...f, rt: ev.target.checked })} />
+          <span>Sou a nutricionista responsável técnica (RT)<span className="ajuda">Só a RT aprova a tabela que vai na etiqueta. Se for outra pessoa, deixe desmarcado: você monta fichas e preços e depois cadastra a RT em Ajustes, Equipe.</span></span>
+        </label>
         <label className="marcar"><input type="checkbox" checked={f.exemplos} onChange={(ev) => setF({ ...f, exemplos: ev.target.checked })} /> Começar com os 3 pratos de exemplo</label>
         <button className="primario largo" type="submit">Começar</button>
         <a className="botao discreto largo" href="#/entrar">Já tenho conta</a>

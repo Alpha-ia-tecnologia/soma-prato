@@ -1,5 +1,5 @@
 import type { Falta } from '../../../shared/calculo.ts'
-import type { Item, Prato, Unidade } from '../../../shared/tipos.ts'
+import { EDITA_FICHA, unidadeGrande, type Item, type Prato, type Unidade } from '../../../shared/tipos.ts'
 import { useApp } from '../../estado.tsx'
 import { Campo, Numero, Segmentos } from '../../ui.tsx'
 import { Buscador, type Escolha } from './Buscador.tsx'
@@ -9,7 +9,7 @@ import { fmt, textoFaltaItem } from './Perguntas.tsx'
 export function PassoIngredientes({ prato }: { prato: Prato }) {
   const { info, ctx, salvarPrato, pode } = useApp()
   const a = info(prato.id)!.analise
-  const editar = pode('rt')
+  const editar = pode(...EDITA_FICHA)
   const muda = (f: (p: Prato) => void): void => {
     const novo = structuredClone(prato)
     f(novo)
@@ -98,7 +98,7 @@ function LinhaItem({ prato, item, faltas, mudar, retirar, editar }: { prato: Pra
           <span className="etiqueta-tipo">preparação própria</span>
         </div>
         <div className="item-campos">
-          <Numero valor={item.qtd} mudar={(v) => editar && mudar({ qtd: v })} rotulo="Quantidade" falta={tem('qtd')} largura="6.5rem" />
+          <Numero valor={item.qtd} semMilhar={unidadeGrande(item.unidade)} mudar={(v) => editar && mudar({ qtd: v })} rotulo="Quantidade" falta={tem('qtd')} largura="6.5rem" />
           <select value={item.unidade} disabled={!editar} onChange={(ev) => mudar({ unidade: ev.target.value as Unidade })} aria-label="Unidade">
             {(liquido ? ['ml', 'L'] : ['g', 'kg']).map((u) => <option key={u}>{u}</option>)}
             {!['ml', 'L', 'g', 'kg'].includes(item.unidade) && <option>{item.unidade}</option>}
@@ -127,7 +127,7 @@ function LinhaItem({ prato, item, faltas, mudar, retirar, editar }: { prato: Pra
         {linha && <span className="etiqueta-tipo">{fmt(linha.nutrientes.energia)} kcal{linha.estimado ? ', com valores estimados' : ''}</span>}
       </div>
       <div className="item-campos">
-        <Numero valor={item.qtd} mudar={(v) => editar && mudar({ qtd: v })} rotulo={`Quantidade de ${ing.nome}`} falta={tem('qtd')} largura="6.5rem" />
+        <Numero valor={item.qtd} semMilhar={unidadeGrande(item.unidade)} mudar={(v) => editar && mudar({ qtd: v })} rotulo={`Quantidade de ${ing.nome}`} falta={tem('qtd')} largura="6.5rem" />
         <select value={item.unidade} disabled={!editar} onChange={(ev) => mudar({ unidade: ev.target.value as Unidade })} aria-label="Unidade">
           {UNIDADES_ING.map((u) => <option key={u}>{u}</option>)}
         </select>
@@ -148,7 +148,7 @@ function LinhaItem({ prato, item, faltas, mudar, retirar, editar }: { prato: Pra
           <option value="__cru">Não muda o peso (× 1)</option>
           <option value="__outro">Outro fator…</option>
         </select>
-        {outro && <Numero valor={item.fator} mudar={(v) => editar && mudar({ fator: v || null })} rotulo="Fator: peso pronto ÷ peso cru" sufixo="×" casas={3} largura="5.5rem" />}
+        {outro && <Numero semMilhar valor={item.fator} mudar={(v) => editar && mudar({ fator: v || null })} rotulo="Fator: peso pronto ÷ peso cru" sufixo="×" casas={3} largura="5.5rem" />}
       </div>
       {editar && <button className="retirar" onClick={retirar} aria-label={`Retirar ${ing.nome}`}>Retirar</button>}
       {textos.length > 0 && <p className="falta-item">{textos.join(' ')}</p>}
@@ -170,7 +170,7 @@ export function ItemDaReceita({ prato, itemId }: { prato: Prato; itemId: string 
   return (
     <ul className="itens">
       <LinhaItem
-        prato={prato} item={item} editar={pode('rt')}
+        prato={prato} item={item} editar={pode(...EDITA_FICHA)}
         faltas={a.faltas.filter((f) => 'itemId' in f && f.itemId === itemId)}
         mudar={(m) => muda((p) => { p.itens = p.itens.map((i) => (i.id === itemId ? { ...i, ...m } : i)) })}
         retirar={() => muda((p) => { p.itens = p.itens.filter((i) => i.id !== itemId) })}
